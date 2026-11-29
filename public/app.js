@@ -214,12 +214,17 @@ function tick() {
   }
 
   const songLine = lineAt(t);
+  if (songLine !== state.singing) {
+    const lines = $('lines');
+    lines.querySelector('.line.singing')?.classList.remove('singing');
+    if (songLine >= 0) lines.querySelector(`[data-line="${songLine}"]`)?.classList.add('singing');
+    state.singing = songLine;
+  }
   const w = state.words[state.current];
   if (w && w.line < songLine - 1) skipToLine(w.line + 1);
 
   const duration = player.getDuration() || 1;
   $('bar').style.width = `${Math.min(100, (player.getCurrentTime() / duration) * 100)}%`;
-  updateStats();
 }
 
 function currentTime() {
@@ -302,13 +307,6 @@ function stats() {
     acc: state.keystrokes ? Math.round((state.correctKeys / state.keystrokes) * 100) : 100,
     words: doneWords.length
   };
-}
-
-function updateStats() {
-  const s = stats();
-  $('stat-wpm').textContent = s.wpm;
-  $('stat-acc').textContent = `${s.acc}%`;
-  $('stat-words').textContent = `${s.words}/${state.words.length}`;
 }
 
 function finish() {
