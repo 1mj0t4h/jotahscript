@@ -21,7 +21,7 @@ Then open http://localhost:5173.
 | Space | Go to the next word |
 | Backspace | Delete the last letter |
 | Tab | Restart the song |
-| Ctrl + Y | Wait mode: pause the song until you type the word being sung (off by default) |
+| Ctrl + Y | Assisted mode: pause the song until you type the word being sung (on by default) |
 | `-` / `+` | Slow down or speed up playback (85% by default) |
 | `[` / `]` | Shift the lyrics timing by 0.25 s |
 | Esc | Back to the song list |

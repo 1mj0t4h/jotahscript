@@ -10,8 +10,8 @@ const DEFAULT_SPEED = 0.85;
 const SPEED_KEY = 'jotahscript.speed';
 const WAIT_KEY = 'jotahscript.wait';
 
-let waitMode = false;
-try { waitMode = localStorage.getItem(WAIT_KEY) === '1'; } catch {}
+let waitMode = true;
+try { waitMode = localStorage.getItem(WAIT_KEY) !== '0'; } catch {}
 
 let player = null;
 let playerReady = false;
