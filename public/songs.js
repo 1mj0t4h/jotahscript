@@ -1,11 +1,5 @@
-﻿export const songs = [
-  {
-    id: 'feet-dont-fail-me-now',
-    title: "Feet Don't Fail Me Now",
-    artist: 'Joy Crookes',
-    language: 'English',
-    youtubeId: 'vUJis1UBI5w',
-    offset: 0,
-    lyrics: { artist: 'Joy Crookes', track: "Feet Don't Fail Me Now" }
-  }
+﻿// Each entry only needs a YouTube link. Title, artist, lyrics and difficulty are detected automatically.
+// Optional fields: difficulty ('easy' | 'medium' | 'hard'), artist, track, language, offset (seconds).
+export const songs = [
+  { url: 'https://www.youtube.com/watch?v=vUJis1UBI5w', difficulty: 'hard', language: 'English' }
 ];

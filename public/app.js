@@ -1,4 +1,4 @@
-﻿import { songs } from './songs.js';
+﻿import { loadLibrary, parseLrc } from './library.js';
 
 const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -18,25 +18,30 @@ let rafId = 0;
 window.addEventListener('hashchange', route);
 route();
 
-function route() {
+async function route() {
   const match = location.hash.match(/^#\/play\/(.+)$/);
-  const target = match && songs.find((s) => s.id === match[1]);
+  if (!match) return showHome();
+  const target = (await loadLibrary()).find((s) => s.id === match[1]);
   if (target) openSong(target);
-  else showHome();
+  else location.hash = '';
 }
 
-function showHome() {
+async function showHome() {
   stopSong();
   $('play').classList.add('hidden');
   $('result').classList.add('hidden');
   $('home').classList.remove('hidden');
+  const songs = await loadLibrary();
   $('song-list').innerHTML = songs.map((s) => `
     <a class="song-card" href="#/play/${s.id}">
       <img src="https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg" alt="">
       <div class="meta">
         <div class="t">${escapeHtml(s.title)}</div>
         <div class="a">${escapeHtml(s.artist)}</div>
-        <div class="lang">${escapeHtml(s.language)}</div>
+        <div class="tags">
+          <span class="difficulty ${s.difficulty}">${s.difficulty}</span>
+          ${s.language ? `<span class="lang">${escapeHtml(s.language)}</span>` : ''}
+        </div>
       </div>
     </a>`).join('');
 }
@@ -54,14 +59,15 @@ async function openSong(s) {
   loadPlayer(s.youtubeId);
 
   try {
-    const lrc = await fetchLyrics(s.lyrics);
+    const lrc = await s.lyrics;
+    if (!lrc) throw new Error('Lyrics not found');
     if (song !== s) return;
     buildState(parseLrc(lrc));
     renderLines();
     if (!isPlaying()) setStatus('Pulsa enter o haz clic en el video para empezar');
     rafId = requestAnimationFrame(tick);
   } catch (err) {
-    setStatus('No se pudo cargar la letra. Revisa tu conexión e inténtalo de nuevo.');
+    setStatus('No se encontró la letra sincronizada de esta canción.');
   }
 }
 
@@ -69,30 +75,6 @@ function stopSong() {
   cancelAnimationFrame(rafId);
   if (playerReady) player.pauseVideo();
   state = null;
-}
-
-async function fetchLyrics({ artist, track }) {
-  const params = new URLSearchParams({ artist_name: artist, track_name: track });
-  let res = await fetch(`https://lrclib.net/api/get?${params}`);
-  if (res.ok) {
-    const data = await res.json();
-    if (data.syncedLyrics) return data.syncedLyrics;
-  }
-  res = await fetch(`https://lrclib.net/api/search?${params}`);
-  const list = res.ok ? await res.json() : [];
-  const hit = list.find((d) => d.syncedLyrics);
-  if (!hit) throw new Error('No synced lyrics found');
-  return hit.syncedLyrics;
-}
-
-function parseLrc(text) {
-  const lines = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const m = raw.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
-    if (!m) continue;
-    lines.push({ time: Number(m[1]) * 60 + Number(m[2]), text: m[3].trim() });
-  }
-  return lines.sort((a, b) => a.time - b.time);
 }
 
 function buildState(lrcLines) {

@@ -29,7 +29,28 @@ Then open http://localhost:5173.
 
 - Audio and video are played through the YouTube IFrame Player API.
 - Time-synced lyrics are loaded at runtime from the public [LRCLIB](https://lrclib.net) API. Line timestamps are spread across the words of each line to reveal them one by one.
-- Songs are listed in `public/songs.js`. To add a song, add an entry with its YouTube video id and the artist and track names used to look up the lyrics.
+
+## Adding songs
+
+Songs are listed in `public/songs.js`. Each entry only needs a YouTube link:
+
+```js
+export const songs = [
+  { url: 'https://www.youtube.com/watch?v=vUJis1UBI5w', difficulty: 'hard', language: 'English' },
+  { url: 'https://youtu.be/VIDEO_ID' }
+];
+```
+
+The title and artist are read from the video, and the synced lyrics are looked up automatically. Lyric videos titled `Artist - Song` work best.
+
+Optional fields:
+
+| Field | Description |
+| --- | --- |
+| `difficulty` | `easy`, `medium` or `hard`. If omitted, it is estimated from how many words per minute the song has. |
+| `artist`, `track` | Override the detected names when the lyrics are not found. |
+| `language` | Label shown on the song card. |
+| `offset` | Default lyrics timing shift in seconds. |
 
 ## License
 
