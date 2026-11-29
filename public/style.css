@@ -1,11 +1,12 @@
 ﻿:root {
-  --bg: #161b26;
-  --bg-2: #1f2633;
-  --text: #e2e8f0;
-  --dim: #64748b;
-  --hidden: #2c3545;
-  --accent: #4fd1c5;
-  --error: #ca4754;
+  --bg: #000000;
+  --bg-2: #111111;
+  --text: #ffffff;
+  --dim: rgba(255, 255, 255, .5);
+  --hidden: rgba(255, 255, 255, .2);
+  --accent: #ffffff;
+  --ok: #22c55e;
+  --error: #ef4444;
   --font: 'Segoe UI', system-ui, sans-serif;
 }
 
@@ -53,18 +54,18 @@ h1 { font-size: 32px; margin: 24px 0 8px; }
 .line { min-height: 60px; white-space: normal; }
 .word { display: inline-block; margin-right: 15px; position: relative; color: var(--hidden); transition: color .2s; }
 .word.shown { color: var(--dim); }
-.word.done { color: var(--accent); }
+.word.done { color: var(--dim); }
 .word.missed { color: var(--dim); text-decoration: underline wavy var(--error) 1px; text-underline-offset: 8px; }
 .word.error-word { text-decoration: underline var(--error) 2px; text-underline-offset: 8px; }
-.letter.correct { color: var(--accent); }
+.letter.correct { color: var(--ok); }
 .letter.incorrect { color: var(--error); }
-.letter.extra { color: #7e2a33; }
-.caret { position: absolute; width: 18px; height: 44px; background: rgba(148, 163, 184, .35); border-radius: 3px; transition: left .08s, top .08s; animation: blink 1s step-end infinite; }
+.letter.extra { color: var(--error); opacity: .6; }
+.caret { position: absolute; width: 18px; height: 44px; background: rgba(255, 255, 255, .3); border-radius: 3px; transition: left .08s, top .08s; animation: blink 1s step-end infinite; }
 .caret.typing-now { animation: none; }
 @keyframes blink { 50% { opacity: 0; } }
 
 .progress { height: 4px; background: var(--bg-2); border-radius: 2px; margin-top: 28px; overflow: hidden; }
-#bar { height: 100%; width: 0; background: #38bdf8; transition: width .2s linear; }
+#bar { height: 100%; width: 0; background: var(--text); transition: width .2s linear; }
 .hints { display: flex; gap: 24px; justify-content: center; color: var(--dim); font-size: 13px; margin-top: 28px; }
 kbd { background: var(--dim); color: var(--bg); border-radius: 4px; padding: 1px 6px; font-family: var(--font); font-size: 12px; }
 #hidden-input { position: absolute; opacity: 0; pointer-events: none; left: -9999px; }
