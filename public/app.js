@@ -4,6 +4,9 @@ const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 const MAX_SECONDS_PER_WORD = 0.7;
 const OFFSET_STEP = 0.25;
+const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1];
+const DEFAULT_SPEED = 0.85;
+const SPEED_KEY = 'jotahscript.speed';
 
 let player = null;
 let playerReady = false;
@@ -255,6 +258,7 @@ function onKey(e) {
   if (e.key === 'Tab') { e.preventDefault(); restart(); return; }
   if (e.key === 'Enter') { e.preventDefault(); togglePlay(); return; }
   if (e.key === '[' || e.key === ']') { changeOffset(e.key === ']' ? OFFSET_STEP : -OFFSET_STEP); return; }
+  if (e.key === '-' || e.key === '=' || e.key === '+') { e.preventDefault(); changeSpeed(e.key === '-' ? -1 : 1); return; }
   if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
 
   const w = state.words[state.current];
@@ -349,10 +353,15 @@ function loadPlayer(videoId) {
       videoId,
       playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, modestbranding: 1, playsinline: 1 },
       events: {
-        onReady: () => { playerReady = true; player.playVideo(); },
+        onPlaybackRateChange: (e) => { $('speed').textContent = `${Math.round(e.data * 100)}%`; },
+        onReady: () => { playerReady = true; applySpeed(); player.playVideo(); },
         onStateChange: (e) => {
           if (!state) return;
-          if (e.data === YT.PlayerState.PLAYING) { setStatus(''); window.focus(); }
+          if (e.data === YT.PlayerState.PLAYING) {
+            setStatus('');
+            window.focus();
+            if (player.getPlaybackRate() !== getSpeed()) applySpeed();
+          }
           if (e.data === YT.PlayerState.PAUSED) setStatus('En pausa · pulsa enter para continuar');
           if (e.data === YT.PlayerState.ENDED) finish();
         }
@@ -385,6 +394,28 @@ function changeOffset(delta) {
 function updateOffsetLabel() {
   const v = getOffset();
   $('offset').textContent = `${v > 0 ? '+' : ''}${v.toFixed(2)}s`;
+}
+
+function getSpeed() {
+  try {
+    const v = Number(localStorage.getItem(SPEED_KEY));
+    return SPEEDS.includes(v) ? v : DEFAULT_SPEED;
+  } catch {
+    return DEFAULT_SPEED;
+  }
+}
+
+function changeSpeed(direction) {
+  const i = SPEEDS.indexOf(getSpeed());
+  const next = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i + direction))];
+  try { localStorage.setItem(SPEED_KEY, String(next)); } catch {}
+  applySpeed();
+}
+
+function applySpeed() {
+  const speed = getSpeed();
+  if (playerReady) player.setPlaybackRate(speed);
+  $('speed').textContent = `${Math.round(speed * 100)}%`;
 }
 
 function setStatus(text) {

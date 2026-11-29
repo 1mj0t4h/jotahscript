@@ -1,4 +1,4 @@
-# jotahscript
+﻿# jotahscript
 
 A simple web app to practice a language through music. A song plays and its lyrics appear word by word, in sync with the audio. Type each word as fast as you can to train listening, reading and writing at the same time.
 
@@ -21,6 +21,7 @@ Then open http://localhost:5173.
 | Space | Go to the next word |
 | Backspace | Delete the last letter |
 | Tab | Restart the song |
+| `-` / `+` | Slow down or speed up playback (85% by default) |
 | `[` / `]` | Shift the lyrics timing by 0.25 s |
 | Esc | Back to the song list |
 
