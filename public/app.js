@@ -3,6 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 const MAX_SECONDS_PER_WORD = 0.7;
+const MAX_VOICE_SECONDS = 1.2;
 const OFFSET_STEP = 0.25;
 const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1];
 const DEFAULT_SPEED = 0.85;
@@ -48,7 +49,7 @@ async function openSong(s) {
   $('play').classList.remove('hidden');
   $('song-title').innerHTML = `${escapeHtml(s.title)}<small>${escapeHtml(s.artist)}</small>`;
   $('lines').innerHTML = '';
-  setStatus('Cargando letraâ€¦');
+  setStatus('Cargando letra…');
   updateOffsetLabel();
   loadPlayer(s.youtubeId);
 
@@ -60,7 +61,7 @@ async function openSong(s) {
     if (!isPlaying()) setStatus('Pulsa enter o haz clic en el video para empezar');
     rafId = requestAnimationFrame(tick);
   } catch (err) {
-    setStatus('No se pudo cargar la letra. Revisa tu conexiÃ³n e intÃ©ntalo de nuevo.');
+    setStatus('No se pudo cargar la letra. Revisa tu conexión e inténtalo de nuevo.');
   }
 }
 
@@ -99,19 +100,24 @@ function buildState(lrcLines) {
   const lines = [];
   lrcLines.forEach((line, i) => {
     const tokens = line.text.split(/\s+/)
-      .map((w) => w.replace(/[^\p{L}\p{N}'â€™-]/gu, ''))
+      .map((w) => w.replace(/[^\p{L}\p{N}'’-]/gu, ''))
       .filter((w) => WORD_CHAR.test(w));
     if (!tokens.length) return;
     const next = lrcLines[i + 1] ? lrcLines[i + 1].time : line.time + tokens.length * MAX_SECONDS_PER_WORD;
     const span = Math.min(next - line.time, tokens.length * MAX_SECONDS_PER_WORD);
     const lineWords = [];
+    const weights = tokens.map((text) => [...text].filter((c) => WORD_CHAR.test(c)).length + 1);
+    const total = weights.reduce((a, b) => a + b, 0);
+    let elapsed = 0;
     tokens.forEach((text, j) => {
       const chars = [...text];
+      const time = line.time + (span * elapsed) / total;
+      elapsed += weights[j];
       words.push({
         text,
         chars,
         letters: chars.map((c, k) => (WORD_CHAR.test(c) ? k : -1)).filter((k) => k >= 0),
-        time: line.time + (span * j) / tokens.length,
+        time,
         line: lines.length,
         typed: '',
         status: 'pending'
@@ -162,6 +168,7 @@ function renderWord(i) {
   el.innerHTML = html;
   el.className = 'word'
     + (i < state.shown ? ' shown' : '')
+    + (i === state.voice ? ' voice' : '')
     + (w.status === 'done' ? ' done' : '')
     + (w.status === 'missed' ? ' missed' : '')
     + (w.status === 'done' && !isCorrect(w) ? ' error-word' : '');
@@ -216,12 +223,13 @@ function tick() {
     renderWord(state.shown - 1);
   }
 
-  const songLine = lineAt(t);
-  if (songLine !== state.singing) {
-    const lines = $('lines');
-    lines.querySelector('.line.singing')?.classList.remove('singing');
-    if (songLine >= 0) lines.querySelector(`[data-line="${songLine}"]`)?.classList.add('singing');
-    state.singing = songLine;
+  const last = state.words[state.shown - 1];
+  const next = state.words[state.shown];
+  const voice = last && t - last.time < MAX_VOICE_SECONDS && (!next || t < next.time) ? state.shown - 1 : -1;
+  if (voice !== state.voice) {
+    if (state.voice >= 0) wordEl(state.voice)?.classList.remove('voice');
+    if (voice >= 0) wordEl(voice)?.classList.add('voice');
+    state.voice = voice;
   }
 
   const duration = player.getDuration() || 1;
@@ -230,12 +238,6 @@ function tick() {
 
 function currentTime() {
   return player.getCurrentTime() + getOffset();
-}
-
-function lineAt(t) {
-  let idx = -1;
-  for (let i = 0; i < state.lines.length && state.lines[i].time <= t; i++) idx = i;
-  return idx;
 }
 
 function onKey(e) {
@@ -349,7 +351,7 @@ function loadPlayer(videoId) {
             window.focus();
             if (player.getPlaybackRate() !== getSpeed()) applySpeed();
           }
-          if (e.data === YT.PlayerState.PAUSED) setStatus('En pausa Â· pulsa enter para continuar');
+          if (e.data === YT.PlayerState.PAUSED) setStatus('En pausa · pulsa enter para continuar');
           if (e.data === YT.PlayerState.ENDED) {
             if (state.current >= state.words.length) finish();
             else setStatus('La canción terminó · termina de escribir la letra');
