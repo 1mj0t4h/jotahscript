@@ -196,15 +196,15 @@ function placeCaret() {
   const el = wordEl(state.current);
   const spans = el.querySelectorAll('.letter');
   const typedLen = [...w.typed].length;
-  let x;
-  if (typedLen === 0) {
-    x = el.offsetLeft;
+  if (typedLen < w.letters.length) {
+    const span = spans[w.letters[typedLen]];
+    caret.style.left = `${el.offsetLeft + span.offsetLeft}px`;
+    caret.style.width = `${span.offsetWidth}px`;
   } else {
-    const idx = typedLen <= w.letters.length ? w.letters[typedLen - 1] : w.chars.length + (typedLen - w.letters.length) - 1;
-    const span = spans[idx];
-    x = span.offsetLeft + span.offsetWidth;
+    const span = spans[spans.length - 1];
+    caret.style.left = `${el.offsetLeft + span.offsetLeft + span.offsetWidth}px`;
+    caret.style.width = '12px';
   }
-  caret.style.left = `${x - 1}px`;
   caret.style.top = `${el.offsetTop + (el.offsetHeight - caret.offsetHeight) / 2}px`;
 
   const lineEl = $('lines').querySelector(`[data-line="${w.line}"]`);
