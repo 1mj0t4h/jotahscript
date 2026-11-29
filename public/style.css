@@ -1,12 +1,12 @@
-:root {
-  --bg: #2c2e31;
-  --bg-2: #232427;
-  --text: #d1d0c5;
-  --dim: #646669;
-  --hidden: #3a3c40;
-  --accent: #e2b714;
+﻿:root {
+  --bg: #161b26;
+  --bg-2: #1f2633;
+  --text: #e2e8f0;
+  --dim: #64748b;
+  --hidden: #2c3545;
+  --accent: #4fd1c5;
   --error: #ca4754;
-  --font: 'Roboto Mono', 'Consolas', ui-monospace, monospace;
+  --font: 'Segoe UI', system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -47,24 +47,24 @@ h1 { font-size: 32px; margin: 24px 0 8px; }
 
 .status { color: var(--dim); margin: 36px 0 10px; height: 20px; }
 
-.typing { position: relative; height: 165px; overflow: hidden; cursor: text; }
+.typing { position: relative; height: 180px; overflow: hidden; cursor: text; }
 .typing.blur .lines { filter: blur(4px); opacity: .5; }
-.lines { transition: transform .25s ease; font-size: 28px; line-height: 55px; }
-.line { min-height: 55px; white-space: normal; }
+.lines { transition: transform .25s ease; font-size: 34px; line-height: 60px; }
+.line { min-height: 60px; white-space: normal; }
 .word { display: inline-block; margin-right: 15px; position: relative; color: var(--hidden); transition: color .2s; }
 .word.shown { color: var(--dim); }
-.word.done { color: var(--text); }
+.word.done { color: var(--accent); }
 .word.missed { color: var(--dim); text-decoration: underline wavy var(--error) 1px; text-underline-offset: 8px; }
 .word.error-word { text-decoration: underline var(--error) 2px; text-underline-offset: 8px; }
-.letter.correct { color: var(--text); }
+.letter.correct { color: var(--accent); }
 .letter.incorrect { color: var(--error); }
 .letter.extra { color: #7e2a33; }
-.caret { position: absolute; width: 3px; height: 34px; background: var(--accent); border-radius: 2px; transition: left .08s, top .08s; animation: blink 1s step-end infinite; }
+.caret { position: absolute; width: 18px; height: 44px; background: rgba(148, 163, 184, .35); border-radius: 3px; transition: left .08s, top .08s; animation: blink 1s step-end infinite; }
 .caret.typing-now { animation: none; }
 @keyframes blink { 50% { opacity: 0; } }
 
 .progress { height: 4px; background: var(--bg-2); border-radius: 2px; margin-top: 28px; overflow: hidden; }
-#bar { height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
+#bar { height: 100%; width: 0; background: #38bdf8; transition: width .2s linear; }
 .hints { display: flex; gap: 24px; justify-content: center; color: var(--dim); font-size: 13px; margin-top: 28px; }
 kbd { background: var(--dim); color: var(--bg); border-radius: 4px; padding: 1px 6px; font-family: var(--font); font-size: 12px; }
 #hidden-input { position: absolute; opacity: 0; pointer-events: none; left: -9999px; }
