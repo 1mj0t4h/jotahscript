@@ -54,7 +54,7 @@ async function openSong(s) {
     if (song !== s) return;
     buildState(parseLrc(lrc));
     renderLines();
-    setStatus('Pulsa enter para empezar');
+    if (!isPlaying()) setStatus('Pulsa enter o haz clic en el video para empezar');
     rafId = requestAnimationFrame(tick);
   } catch (err) {
     setStatus('No se pudo cargar la letra. Revisa tu conexión e inténtalo de nuevo.');
@@ -343,15 +343,15 @@ function isPlaying() {
 
 function loadPlayer(videoId) {
   if (player) {
-    if (playerReady) player.cueVideoById(videoId);
+    if (playerReady) player.loadVideoById(videoId);
     return;
   }
   const create = () => {
     player = new YT.Player('yt', {
       videoId,
-      playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, modestbranding: 1, playsinline: 1 },
       events: {
-        onReady: () => { playerReady = true; },
+        onReady: () => { playerReady = true; player.playVideo(); },
         onStateChange: (e) => {
           if (!state) return;
           if (e.data === YT.PlayerState.PLAYING) { setStatus(''); window.focus(); }
@@ -408,5 +408,6 @@ window.addEventListener('focus', () => {
   if (state && isPlaying()) setStatus('');
 });
 $('typing').addEventListener('click', () => window.focus());
+$('shield').addEventListener('click', togglePlay);
 $('again').addEventListener('click', restart);
 $('home-btn').addEventListener('click', () => { location.hash = ''; });
