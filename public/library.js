@@ -34,11 +34,14 @@ async function resolveSong(entry) {
     artist: entry.artist || parsed.artist,
     title: entry.track || parsed.track || videoTitle || youtubeId,
     language: entry.language || '',
-    offset: entry.offset || 0,
-    lyrics: null
+    offset: entry.offset || 0
   };
 
-  song.lyrics = fetchLyrics(song.artist, song.title).catch(() => null);
+  let candidates = null;
+  song.findLyrics = async (videoDuration) => {
+    if (!candidates) candidates = fetchCandidates(song.artist, song.title, videoTitle).catch(() => []);
+    return pickLyrics(await candidates, videoDuration);
+  };
   return song;
 }
 
@@ -53,22 +56,33 @@ function parseTitle(title) {
   return { artist: '', track: clean };
 }
 
-async function fetchLyrics(artist, track) {
-  if (artist && track) {
-    const params = new URLSearchParams({ artist_name: artist, track_name: track });
-    const res = await fetch(`https://lrclib.net/api/get?${params}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.syncedLyrics) return data.syncedLyrics;
-    }
+async function fetchJson(url) {
+  try {
+    const res = await fetch(url);
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
   }
-  const query = [artist, track].filter(Boolean).join(' ');
-  const res = await fetch(`https://lrclib.net/api/search?${new URLSearchParams({ q: query })}`);
-  const list = res.ok ? await res.json() : [];
-  const synced = list.filter((d) => d.syncedLyrics);
-  const hit = synced.find((d) => !VERSION_WORDS.test(d.trackName)) || synced[0];
-  if (!hit) throw new Error('No synced lyrics found');
-  return hit.syncedLyrics;
+}
+
+async function fetchCandidates(artist, track, videoTitle) {
+  const requests = [];
+  if (artist && track) requests.push(fetchJson(`https://lrclib.net/api/get?${new URLSearchParams({ artist_name: artist, track_name: track })}`).then((d) => (d ? [d] : [])));
+  requests.push(fetchJson(`https://lrclib.net/api/search?${new URLSearchParams({ q: [artist, track].filter(Boolean).join(' ') })}`));
+  if (videoTitle) requests.push(fetchJson(`https://lrclib.net/api/search?${new URLSearchParams({ q: videoTitle })}`));
+
+  const seen = new Set();
+  const all = (await Promise.all(requests)).flat().filter((d) => d && d.syncedLyrics && !seen.has(d.id) && seen.add(d.id));
+  const wantsVersion = VERSION_WORDS.test(track);
+  const preferred = all.filter((d) => wantsVersion || !VERSION_WORDS.test(`${d.trackName} ${d.albumName}`));
+  return preferred.length ? preferred : all;
+}
+
+function pickLyrics(candidates, videoDuration) {
+  if (!candidates.length) return null;
+  if (!videoDuration) return candidates[0].syncedLyrics;
+  const distance = (d) => (d.duration ? Math.abs(d.duration - videoDuration) : Infinity);
+  return candidates.reduce((best, d) => (distance(d) < distance(best) ? d : best)).syncedLyrics;
 }
 
 export function parseLrc(text) {

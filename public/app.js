@@ -8,6 +8,10 @@ const OFFSET_STEP = 0.25;
 const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1];
 const DEFAULT_SPEED = 0.85;
 const SPEED_KEY = 'jotahscript.speed';
+const WAIT_KEY = 'jotahscript.wait';
+
+let waitMode = false;
+try { waitMode = localStorage.getItem(WAIT_KEY) === '1'; } catch {}
 
 let player = null;
 let playerReady = false;
@@ -56,9 +60,9 @@ async function openSong(s) {
   loadPlayer(s.youtubeId);
 
   try {
-    const lrc = await s.lyrics;
-    if (!lrc) throw new Error('Lyrics not found');
+    const lrc = await s.findLyrics(await videoDuration(s.youtubeId));
     if (song !== s) return;
+    if (!lrc) throw new Error('Lyrics not found');
     buildState(parseLrc(lrc));
     renderLines();
     if (!isPlaying()) setStatus('Pulsa enter o haz clic en el video para empezar');
@@ -66,6 +70,14 @@ async function openSong(s) {
   } catch (err) {
     setStatus('No se encontró la letra sincronizada de esta canción.');
   }
+}
+
+async function videoDuration(videoId) {
+  for (let i = 0; i < 40; i++) {
+    if (playerReady && player.getVideoData()?.video_id === videoId && player.getDuration() > 0) return player.getDuration();
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return 0;
 }
 
 function stopSong() {
@@ -196,6 +208,13 @@ function tick() {
   const t = currentTime();
 
   while (state.shown < state.words.length && state.words[state.shown].time <= t) {
+    if (waitMode && state.current < state.shown) {
+      if (isPlaying()) {
+        state.waiting = true;
+        player.pauseVideo();
+      }
+      break;
+    }
     state.shown++;
     renderWord(state.shown - 1);
   }
@@ -225,6 +244,7 @@ function onKey(e) {
   if (e.key === 'Enter') { e.preventDefault(); togglePlay(); return; }
   if (e.key === '[' || e.key === ']') { changeOffset(e.key === ']' ? OFFSET_STEP : -OFFSET_STEP); return; }
   if (e.key === '-' || e.key === '=' || e.key === '+') { e.preventDefault(); changeSpeed(e.key === '-' ? -1 : 1); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); toggleWaitMode(); return; }
   if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
 
   let w = state.words[state.current];
@@ -255,7 +275,7 @@ function onKey(e) {
   e.preventDefault();
   if (state.current >= state.shown) return;
   const { PLAYING, BUFFERING, ENDED } = YT.PlayerState;
-  if (![PLAYING, BUFFERING, ENDED].includes(player.getPlayerState())) return;
+  if (!state.waiting && ![PLAYING, BUFFERING, ENDED].includes(player.getPlayerState())) return;
   if (state.startedAt === null) state.startedAt = performance.now();
 
   if ([...w.typed].length >= w.letters.length) {
@@ -284,6 +304,25 @@ function nextWord() {
   if (state.current >= state.words.length) finish();
   else renderWord(state.current);
   placeCaret();
+  if (state.waiting && state.current >= state.shown) resumeFromWait();
+}
+
+function resumeFromWait() {
+  state.waiting = false;
+  if (playerReady) player.playVideo();
+}
+
+function toggleWaitMode() {
+  waitMode = !waitMode;
+  try { localStorage.setItem(WAIT_KEY, waitMode ? '1' : '0'); } catch {}
+  updateWaitLabel();
+  if (!waitMode && state?.waiting) resumeFromWait();
+}
+
+function updateWaitLabel() {
+  const btn = $('wait-toggle');
+  btn.classList.toggle('on', waitMode);
+  btn.querySelector('b').textContent = waitMode ? 'on' : 'off';
 }
 
 function stats() {
@@ -311,7 +350,7 @@ function restart() {
   if (!state) return;
   $('result').classList.add('hidden');
   state.words.forEach((w) => { w.typed = ''; w.status = 'pending'; });
-  Object.assign(state, { current: 0, shown: 0, keystrokes: 0, correctKeys: 0, startedAt: null, finished: false });
+  Object.assign(state, { current: 0, shown: 0, keystrokes: 0, correctKeys: 0, startedAt: null, finished: false, waiting: false });
   state.words.forEach((_, i) => renderWord(i));
   placeCaret();
   if (playerReady) { player.seekTo(0, true); player.playVideo(); }
@@ -319,6 +358,7 @@ function restart() {
 
 function togglePlay() {
   if (!playerReady) return;
+  if (state) state.waiting = false;
   if (isPlaying()) player.pauseVideo();
   else player.playVideo();
 }
@@ -346,7 +386,9 @@ function loadPlayer(videoId) {
             window.focus();
             if (player.getPlaybackRate() !== getSpeed()) applySpeed();
           }
-          if (e.data === YT.PlayerState.PAUSED) setStatus('En pausa · pulsa enter para continuar');
+          if (e.data === YT.PlayerState.PAUSED) {
+            setStatus(state.waiting ? 'Esperando a que escribas la palabra…' : 'En pausa · pulsa enter para continuar');
+          }
           if (e.data === YT.PlayerState.ENDED) {
             if (state.current >= state.words.length) finish();
             else setStatus('La canción terminó · termina de escribir la letra');
@@ -425,5 +467,7 @@ window.addEventListener('focus', () => {
 });
 $('typing').addEventListener('click', () => window.focus());
 $('shield').addEventListener('click', togglePlay);
+$('wait-toggle').addEventListener('click', (e) => { toggleWaitMode(); e.currentTarget.blur(); });
+updateWaitLabel();
 $('again').addEventListener('click', restart);
 $('home-btn').addEventListener('click', () => { location.hash = ''; });

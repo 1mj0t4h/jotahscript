@@ -21,6 +21,7 @@ Then open http://localhost:5173.
 | Space | Go to the next word |
 | Backspace | Delete the last letter |
 | Tab | Restart the song |
+| Ctrl + Y | Wait mode: pause the song until you type the word being sung (off by default) |
 | `-` / `+` | Slow down or speed up playback (85% by default) |
 | `[` / `]` | Shift the lyrics timing by 0.25 s |
 | Esc | Back to the song list |
@@ -28,7 +29,7 @@ Then open http://localhost:5173.
 ## How it works
 
 - Audio and video are played through the YouTube IFrame Player API.
-- Time-synced lyrics are loaded at runtime from the public [LRCLIB](https://lrclib.net) API. Line timestamps are spread across the words of each line to reveal them one by one.
+- Time-synced lyrics are loaded at runtime from the public [LRCLIB](https://lrclib.net) API. When several versions exist, the one whose duration best matches the video is used. Line timestamps are spread across the words of each line to reveal them one by one.
 
 ## Adding songs
 
