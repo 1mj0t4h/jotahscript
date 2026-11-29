@@ -160,10 +160,8 @@ function renderWord(i) {
     const li = w.letters.indexOf(k);
     let cls = 'letter';
     if (li >= 0 && li < typed.length) cls += sameLetter(typed[li], c) ? ' correct' : ' incorrect';
+    else if (li >= 0 && w.status === 'done') cls += ' incorrect';
     html += `<span class="${cls}">${escapeHtml(c)}</span>`;
-  });
-  typed.slice(w.letters.length).forEach((c) => {
-    html += `<span class="letter extra">${escapeHtml(c)}</span>`;
   });
   el.innerHTML = html;
   el.className = 'word'
@@ -250,11 +248,17 @@ function onKey(e) {
   if (e.key === '-' || e.key === '=' || e.key === '+') { e.preventDefault(); changeSpeed(e.key === '-' ? -1 : 1); return; }
   if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
 
-  const w = state.words[state.current];
+  let w = state.words[state.current];
   if (!w) return;
 
   if (e.key === 'Backspace') {
     e.preventDefault();
+    if (!w.typed && state.current > 0) {
+      renderWord(state.current);
+      state.current--;
+      w = state.words[state.current];
+      w.status = 'pending';
+    }
     w.typed = [...w.typed].slice(0, -1).join('');
     renderWord(state.current);
     placeCaret();
@@ -264,31 +268,43 @@ function onKey(e) {
   if (e.key === ' ') {
     e.preventDefault();
     if (!w.typed) return;
-    w.status = 'done';
-    renderWord(state.current);
-    state.current++;
-    if (state.current >= state.words.length) finish();
-    else renderWord(state.current);
-    placeCaret();
+    nextWord();
     return;
   }
 
   if (e.key.length !== 1 || !WORD_CHAR.test(e.key)) return;
   e.preventDefault();
   if (state.current >= state.shown) return;
-  if (!isPlaying() && player.getPlayerState() !== YT.PlayerState.ENDED) return;
+  const { PLAYING, BUFFERING, ENDED } = YT.PlayerState;
+  if (![PLAYING, BUFFERING, ENDED].includes(player.getPlayerState())) return;
   if (state.startedAt === null) state.startedAt = performance.now();
+
+  if ([...w.typed].length >= w.letters.length) {
+    if (state.current + 1 >= state.shown) return;
+    state.keystrokes++;
+    nextWord();
+    w = state.words[state.current];
+  }
 
   const pos = [...w.typed].length;
   state.keystrokes++;
-  if (pos < w.letters.length && sameLetter(e.key, w.chars[w.letters[pos]])) state.correctKeys++;
-  if (pos < w.letters.length + 10) w.typed += e.key;
+  if (sameLetter(e.key, w.chars[w.letters[pos]])) state.correctKeys++;
+  w.typed += e.key;
   renderWord(state.current);
   placeCaret();
   const caret = $('lines').querySelector('.caret');
   caret.classList.add('typing-now');
   clearTimeout(onKey.timer);
   onKey.timer = setTimeout(() => caret.classList.remove('typing-now'), 500);
+}
+
+function nextWord() {
+  state.words[state.current].status = 'done';
+  renderWord(state.current);
+  state.current++;
+  if (state.current >= state.words.length) finish();
+  else renderWord(state.current);
+  placeCaret();
 }
 
 function stats() {

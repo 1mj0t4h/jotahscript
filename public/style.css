@@ -54,7 +54,6 @@ a { color: inherit; text-decoration: none; }
 .word.error-word { text-decoration: underline var(--error) 2px; text-underline-offset: 8px; }
 .letter.correct { color: var(--ok); }
 .letter.incorrect { color: var(--error); }
-.letter.extra { color: var(--error); opacity: .6; }
 .caret { position: absolute; width: 18px; height: 44px; background: rgba(255, 255, 255, .3); border-radius: 3px; transition: left .08s, top .08s, width .08s; animation: blink 1s step-end infinite; }
 .caret.typing-now { animation: none; }
 @keyframes blink { 50% { opacity: 0; } }
