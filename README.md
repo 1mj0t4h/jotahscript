@@ -36,7 +36,7 @@ Songs are listed in `public/songs.js`. Each entry only needs a YouTube link:
 
 ```js
 export const songs = [
-  { url: 'https://www.youtube.com/watch?v=vUJis1UBI5w', difficulty: 'hard', language: 'English' },
+  { url: 'https://www.youtube.com/watch?v=vUJis1UBI5w', language: 'English' },
   { url: 'https://youtu.be/VIDEO_ID' }
 ];
 ```
@@ -47,7 +47,6 @@ Optional fields:
 
 | Field | Description |
 | --- | --- |
-| `difficulty` | `easy`, `medium` or `hard`. If omitted, it is estimated from how many words per minute the song has. |
 | `artist`, `track` | Override the detected names when the lyrics are not found. |
 | `language` | Label shown on the song card. |
 | `offset` | Default lyrics timing shift in seconds. |

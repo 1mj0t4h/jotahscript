@@ -38,10 +38,7 @@ async function showHome() {
       <div class="meta">
         <div class="t">${escapeHtml(s.title)}</div>
         <div class="a">${escapeHtml(s.artist)}</div>
-        <div class="tags">
-          <span class="difficulty ${s.difficulty}">${s.difficulty}</span>
-          ${s.language ? `<span class="lang">${escapeHtml(s.language)}</span>` : ''}
-        </div>
+        ${s.language ? `<div class="lang">${escapeHtml(s.language)}</div>` : ''}
       </div>
     </a>`).join('');
 }

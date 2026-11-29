@@ -20,12 +20,14 @@ async function resolveSong(entry) {
   if (!youtubeId) return null;
 
   let videoTitle = '';
+  let channel = '';
   try {
     const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtubeId}`)}&format=json`);
-    if (res.ok) videoTitle = (await res.json()).title;
+    if (res.ok) ({ title: videoTitle, author_name: channel } = await res.json());
   } catch {}
 
   const parsed = parseTitle(videoTitle);
+  if (!parsed.artist && / - Topic$/.test(channel)) parsed.artist = channel.replace(/ - Topic$/, '');
   const song = {
     id: youtubeId,
     youtubeId,
@@ -33,12 +35,10 @@ async function resolveSong(entry) {
     title: entry.track || parsed.track || videoTitle || youtubeId,
     language: entry.language || '',
     offset: entry.offset || 0,
-    difficulty: entry.difficulty || null,
     lyrics: null
   };
 
   song.lyrics = fetchLyrics(song.artist, song.title).catch(() => null);
-  if (!song.difficulty) song.difficulty = estimateDifficulty(await song.lyrics);
   return song;
 }
 
@@ -79,16 +79,4 @@ export function parseLrc(text) {
     lines.push({ time: Number(m[1]) * 60 + Number(m[2]), text: m[3].trim() });
   }
   return lines.sort((a, b) => a.time - b.time);
-}
-
-function estimateDifficulty(lrc) {
-  if (!lrc) return 'medium';
-  const lines = parseLrc(lrc).filter((l) => l.text);
-  if (lines.length < 2) return 'medium';
-  const words = lines.reduce((n, l) => n + l.text.split(/\s+/).length, 0);
-  const minutes = (lines[lines.length - 1].time - lines[0].time) / 60;
-  const wpm = words / Math.max(minutes, 0.5);
-  if (wpm < 70) return 'easy';
-  if (wpm < 110) return 'medium';
-  return 'hard';
 }
