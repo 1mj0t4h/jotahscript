@@ -1,4 +1,4 @@
-import { songs } from './songs.js';
+﻿import { songs } from './songs.js';
 
 const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -48,7 +48,7 @@ async function openSong(s) {
   $('play').classList.remove('hidden');
   $('song-title').innerHTML = `${escapeHtml(s.title)}<small>${escapeHtml(s.artist)}</small>`;
   $('lines').innerHTML = '';
-  setStatus('Cargando letra…');
+  setStatus('Cargando letraâ€¦');
   updateOffsetLabel();
   loadPlayer(s.youtubeId);
 
@@ -60,7 +60,7 @@ async function openSong(s) {
     if (!isPlaying()) setStatus('Pulsa enter o haz clic en el video para empezar');
     rafId = requestAnimationFrame(tick);
   } catch (err) {
-    setStatus('No se pudo cargar la letra. Revisa tu conexión e inténtalo de nuevo.');
+    setStatus('No se pudo cargar la letra. Revisa tu conexiÃ³n e intÃ©ntalo de nuevo.');
   }
 }
 
@@ -99,7 +99,7 @@ function buildState(lrcLines) {
   const lines = [];
   lrcLines.forEach((line, i) => {
     const tokens = line.text.split(/\s+/)
-      .map((w) => w.replace(/[^\p{L}\p{N}'’-]/gu, ''))
+      .map((w) => w.replace(/[^\p{L}\p{N}'â€™-]/gu, ''))
       .filter((w) => WORD_CHAR.test(w));
     if (!tokens.length) return;
     const next = lrcLines[i + 1] ? lrcLines[i + 1].time : line.time + tokens.length * MAX_SECONDS_PER_WORD;
@@ -223,8 +223,6 @@ function tick() {
     if (songLine >= 0) lines.querySelector(`[data-line="${songLine}"]`)?.classList.add('singing');
     state.singing = songLine;
   }
-  const w = state.words[state.current];
-  if (w && w.line < songLine - 1) skipToLine(w.line + 1);
 
   const duration = player.getDuration() || 1;
   $('bar').style.width = `${Math.min(100, (player.getCurrentTime() / duration) * 100)}%`;
@@ -238,17 +236,6 @@ function lineAt(t) {
   let idx = -1;
   for (let i = 0; i < state.lines.length && state.lines[i].time <= t; i++) idx = i;
   return idx;
-}
-
-function skipToLine(lineIdx) {
-  while (state.current < state.words.length && state.words[state.current].line < lineIdx) {
-    const w = state.words[state.current];
-    w.status = w.typed && isCorrect(w) ? 'done' : 'missed';
-    renderWord(state.current);
-    state.current++;
-  }
-  if (state.current >= state.words.length) finish();
-  placeCaret();
 }
 
 function onKey(e) {
@@ -287,8 +274,8 @@ function onKey(e) {
   if (e.key.length !== 1 || !WORD_CHAR.test(e.key)) return;
   e.preventDefault();
   if (state.current >= state.shown) return;
-  if (!isPlaying()) return;
-  if (state.startedAt === null) state.startedAt = player.getCurrentTime();
+  if (!isPlaying() && player.getPlayerState() !== YT.PlayerState.ENDED) return;
+  if (state.startedAt === null) state.startedAt = performance.now();
 
   const pos = [...w.typed].length;
   state.keystrokes++;
@@ -305,7 +292,7 @@ function onKey(e) {
 function stats() {
   const doneWords = state.words.filter((w) => w.status === 'done' && isCorrect(w));
   const chars = doneWords.reduce((n, w) => n + w.letters.length + 1, 0);
-  const minutes = state.startedAt === null ? 0 : (player.getCurrentTime() - state.startedAt) / 60;
+  const minutes = state.startedAt === null ? 0 : (performance.now() - state.startedAt) / 60000;
   return {
     wpm: minutes > 0.05 ? Math.round(chars / 5 / minutes) : 0,
     acc: state.keystrokes ? Math.round((state.correctKeys / state.keystrokes) * 100) : 100,
@@ -362,8 +349,11 @@ function loadPlayer(videoId) {
             window.focus();
             if (player.getPlaybackRate() !== getSpeed()) applySpeed();
           }
-          if (e.data === YT.PlayerState.PAUSED) setStatus('En pausa · pulsa enter para continuar');
-          if (e.data === YT.PlayerState.ENDED) finish();
+          if (e.data === YT.PlayerState.PAUSED) setStatus('En pausa Â· pulsa enter para continuar');
+          if (e.data === YT.PlayerState.ENDED) {
+            if (state.current >= state.words.length) finish();
+            else setStatus('La canción terminó · termina de escribir la letra');
+          }
         }
       }
     });
