@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>jotahscript</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a href="#" class="logo">jotah<span>script</span></a>
+  </header>
+
+  <main id="home" class="view">
+    <h1>Escucha, lee y escribe</h1>
+    <p class="sub">Elige una canción. La letra aparece palabra por palabra al ritmo de la música: escríbela tan rápido como puedas.</p>
+    <div id="song-list" class="songs"></div>
+  </main>
+
+  <main id="play" class="view hidden">
+    <div class="player-row">
+      <div class="video"><div id="yt"></div></div>
+      <div class="info">
+        <div id="song-title" class="song-title"></div>
+        <div class="stats">
+          <div><b id="stat-wpm">0</b><span>ppm</span></div>
+          <div><b id="stat-acc">100%</b><span>precisión</span></div>
+          <div><b id="stat-words">0/0</b><span>palabras</span></div>
+        </div>
+        <div class="offset">desfase <b id="offset">0.00s</b> <small>[ y ] para ajustar</small></div>
+      </div>
+    </div>
+
+    <div id="status" class="status">Cargando letra…</div>
+    <div class="typing" id="typing">
+      <div class="lines" id="lines"></div>
+    </div>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="hints">
+      <span><kbd>enter</kbd> reproducir / pausar</span>
+      <span><kbd>tab</kbd> reiniciar</span>
+      <span><kbd>esc</kbd> volver</span>
+    </div>
+  </main>
+
+  <div id="result" class="overlay hidden">
+    <div class="card">
+      <h2>¡Canción terminada!</h2>
+      <div class="stats big">
+        <div><b id="res-wpm">0</b><span>ppm</span></div>
+        <div><b id="res-acc">0%</b><span>precisión</span></div>
+        <div><b id="res-words">0</b><span>palabras</span></div>
+      </div>
+      <div class="actions">
+        <button id="again">Otra vez</button>
+        <button id="home-btn" class="ghost">Inicio</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

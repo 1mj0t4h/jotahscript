@@ -1,0 +1,10 @@
+{
+  "name": "jotahscript",
+  "version": "0.1.0",
+  "description": "Type song lyrics in sync with the music to practice listening, reading and writing in another language.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}

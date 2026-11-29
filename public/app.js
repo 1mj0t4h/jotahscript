@@ -1,0 +1,412 @@
+import { songs } from './songs.js';
+
+const $ = (id) => document.getElementById(id);
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+const MAX_SECONDS_PER_WORD = 0.7;
+const OFFSET_STEP = 0.25;
+
+let player = null;
+let playerReady = false;
+let song = null;
+let state = null;
+let rafId = 0;
+
+window.addEventListener('hashchange', route);
+route();
+
+function route() {
+  const match = location.hash.match(/^#\/play\/(.+)$/);
+  const target = match && songs.find((s) => s.id === match[1]);
+  if (target) openSong(target);
+  else showHome();
+}
+
+function showHome() {
+  stopSong();
+  $('play').classList.add('hidden');
+  $('result').classList.add('hidden');
+  $('home').classList.remove('hidden');
+  $('song-list').innerHTML = songs.map((s) => `
+    <a class="song-card" href="#/play/${s.id}">
+      <img src="https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg" alt="">
+      <div class="meta">
+        <div class="t">${escapeHtml(s.title)}</div>
+        <div class="a">${escapeHtml(s.artist)}</div>
+        <div class="lang">${escapeHtml(s.language)}</div>
+      </div>
+    </a>`).join('');
+}
+
+async function openSong(s) {
+  stopSong();
+  song = s;
+  $('home').classList.add('hidden');
+  $('result').classList.add('hidden');
+  $('play').classList.remove('hidden');
+  $('song-title').innerHTML = `${escapeHtml(s.title)}<small>${escapeHtml(s.artist)}</small>`;
+  $('lines').innerHTML = '';
+  setStatus('Cargando letra…');
+  updateOffsetLabel();
+  loadPlayer(s.youtubeId);
+
+  try {
+    const lrc = await fetchLyrics(s.lyrics);
+    if (song !== s) return;
+    buildState(parseLrc(lrc));
+    renderLines();
+    setStatus('Pulsa enter para empezar');
+    rafId = requestAnimationFrame(tick);
+  } catch (err) {
+    setStatus('No se pudo cargar la letra. Revisa tu conexión e inténtalo de nuevo.');
+  }
+}
+
+function stopSong() {
+  cancelAnimationFrame(rafId);
+  if (playerReady) player.pauseVideo();
+  state = null;
+}
+
+async function fetchLyrics({ artist, track }) {
+  const params = new URLSearchParams({ artist_name: artist, track_name: track });
+  let res = await fetch(`https://lrclib.net/api/get?${params}`);
+  if (res.ok) {
+    const data = await res.json();
+    if (data.syncedLyrics) return data.syncedLyrics;
+  }
+  res = await fetch(`https://lrclib.net/api/search?${params}`);
+  const list = res.ok ? await res.json() : [];
+  const hit = list.find((d) => d.syncedLyrics);
+  if (!hit) throw new Error('No synced lyrics found');
+  return hit.syncedLyrics;
+}
+
+function parseLrc(text) {
+  const lines = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const m = raw.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+    if (!m) continue;
+    lines.push({ time: Number(m[1]) * 60 + Number(m[2]), text: m[3].trim() });
+  }
+  return lines.sort((a, b) => a.time - b.time);
+}
+
+function buildState(lrcLines) {
+  const words = [];
+  const lines = [];
+  lrcLines.forEach((line, i) => {
+    const tokens = line.text.split(/\s+/)
+      .map((w) => w.replace(/[^\p{L}\p{N}'’-]/gu, ''))
+      .filter((w) => WORD_CHAR.test(w));
+    if (!tokens.length) return;
+    const next = lrcLines[i + 1] ? lrcLines[i + 1].time : line.time + tokens.length * MAX_SECONDS_PER_WORD;
+    const span = Math.min(next - line.time, tokens.length * MAX_SECONDS_PER_WORD);
+    const lineWords = [];
+    tokens.forEach((text, j) => {
+      const chars = [...text];
+      words.push({
+        text,
+        chars,
+        letters: chars.map((c, k) => (WORD_CHAR.test(c) ? k : -1)).filter((k) => k >= 0),
+        time: line.time + (span * j) / tokens.length,
+        line: lines.length,
+        typed: '',
+        status: 'pending'
+      });
+      lineWords.push(words.length - 1);
+    });
+    lines.push({ time: line.time, words: lineWords });
+  });
+
+  state = {
+    words,
+    lines,
+    current: 0,
+    shown: 0,
+    keystrokes: 0,
+    correctKeys: 0,
+    startedAt: null,
+    finished: false
+  };
+}
+
+function renderLines() {
+  $('lines').innerHTML = state.lines.map((line, li) => `
+    <div class="line" data-line="${li}">${line.words.map((wi) => `<span class="word" data-w="${wi}"></span>`).join('')}</div>`).join('');
+  state.words.forEach((_, i) => renderWord(i));
+  placeCaret();
+}
+
+function wordEl(i) {
+  return $('lines').querySelector(`[data-w="${i}"]`);
+}
+
+function renderWord(i) {
+  const w = state.words[i];
+  const el = wordEl(i);
+  if (!el) return;
+  const typed = [...w.typed];
+  let html = '';
+  w.chars.forEach((c, k) => {
+    const li = w.letters.indexOf(k);
+    let cls = 'letter';
+    if (li >= 0 && li < typed.length) cls += sameLetter(typed[li], c) ? ' correct' : ' incorrect';
+    html += `<span class="${cls}">${escapeHtml(c)}</span>`;
+  });
+  typed.slice(w.letters.length).forEach((c) => {
+    html += `<span class="letter extra">${escapeHtml(c)}</span>`;
+  });
+  el.innerHTML = html;
+  el.className = 'word'
+    + (i < state.shown ? ' shown' : '')
+    + (w.status === 'done' ? ' done' : '')
+    + (w.status === 'missed' ? ' missed' : '')
+    + (w.status === 'done' && !isCorrect(w) ? ' error-word' : '');
+}
+
+function sameLetter(a, b) {
+  return a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0;
+}
+
+function isCorrect(w) {
+  const typed = [...w.typed];
+  return typed.length === w.letters.length && w.letters.every((k, i) => sameLetter(typed[i], w.chars[k]));
+}
+
+function placeCaret() {
+  let caret = $('lines').querySelector('.caret');
+  if (!caret) {
+    caret = document.createElement('div');
+    caret.className = 'caret';
+    $('lines').appendChild(caret);
+  }
+  const w = state.words[state.current];
+  if (!w || state.finished) { caret.style.display = 'none'; return; }
+  caret.style.display = '';
+  const el = wordEl(state.current);
+  const spans = el.querySelectorAll('.letter');
+  const typedLen = [...w.typed].length;
+  let x;
+  if (typedLen === 0) {
+    x = el.offsetLeft;
+  } else {
+    const idx = typedLen <= w.letters.length ? w.letters[typedLen - 1] : w.chars.length + (typedLen - w.letters.length) - 1;
+    const span = spans[idx];
+    x = span.offsetLeft + span.offsetWidth;
+  }
+  caret.style.left = `${x - 1}px`;
+  caret.style.top = `${el.offsetTop + (el.offsetHeight - caret.offsetHeight) / 2}px`;
+
+  const lineEl = $('lines').querySelector(`[data-line="${w.line}"]`);
+  const prev = lineEl.previousElementSibling;
+  const top = prev && prev.classList.contains('line') ? prev.offsetTop : lineEl.offsetTop;
+  $('lines').style.transform = `translateY(${-top}px)`;
+}
+
+function tick() {
+  rafId = requestAnimationFrame(tick);
+  if (!state || !playerReady) return;
+  const t = currentTime();
+
+  while (state.shown < state.words.length && state.words[state.shown].time <= t) {
+    state.shown++;
+    renderWord(state.shown - 1);
+  }
+
+  const songLine = lineAt(t);
+  const w = state.words[state.current];
+  if (w && w.line < songLine - 1) skipToLine(w.line + 1);
+
+  const duration = player.getDuration() || 1;
+  $('bar').style.width = `${Math.min(100, (player.getCurrentTime() / duration) * 100)}%`;
+  updateStats();
+}
+
+function currentTime() {
+  return player.getCurrentTime() + getOffset();
+}
+
+function lineAt(t) {
+  let idx = -1;
+  for (let i = 0; i < state.lines.length && state.lines[i].time <= t; i++) idx = i;
+  return idx;
+}
+
+function skipToLine(lineIdx) {
+  while (state.current < state.words.length && state.words[state.current].line < lineIdx) {
+    const w = state.words[state.current];
+    w.status = w.typed && isCorrect(w) ? 'done' : 'missed';
+    renderWord(state.current);
+    state.current++;
+  }
+  if (state.current >= state.words.length) finish();
+  placeCaret();
+}
+
+function onKey(e) {
+  if ($('play').classList.contains('hidden')) return;
+  if (e.key === 'Escape') { location.hash = ''; return; }
+  if (!state) return;
+  if (e.key === 'Tab') { e.preventDefault(); restart(); return; }
+  if (e.key === 'Enter') { e.preventDefault(); togglePlay(); return; }
+  if (e.key === '[' || e.key === ']') { changeOffset(e.key === ']' ? OFFSET_STEP : -OFFSET_STEP); return; }
+  if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
+
+  const w = state.words[state.current];
+  if (!w) return;
+
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    w.typed = [...w.typed].slice(0, -1).join('');
+    renderWord(state.current);
+    placeCaret();
+    return;
+  }
+
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (!w.typed) return;
+    w.status = 'done';
+    renderWord(state.current);
+    state.current++;
+    if (state.current >= state.words.length) finish();
+    else renderWord(state.current);
+    placeCaret();
+    return;
+  }
+
+  if (e.key.length !== 1 || !WORD_CHAR.test(e.key)) return;
+  e.preventDefault();
+  if (state.current >= state.shown) return;
+  if (!isPlaying()) return;
+  if (state.startedAt === null) state.startedAt = player.getCurrentTime();
+
+  const pos = [...w.typed].length;
+  state.keystrokes++;
+  if (pos < w.letters.length && sameLetter(e.key, w.chars[w.letters[pos]])) state.correctKeys++;
+  if (pos < w.letters.length + 10) w.typed += e.key;
+  renderWord(state.current);
+  placeCaret();
+  const caret = $('lines').querySelector('.caret');
+  caret.classList.add('typing-now');
+  clearTimeout(onKey.timer);
+  onKey.timer = setTimeout(() => caret.classList.remove('typing-now'), 500);
+}
+
+function stats() {
+  const doneWords = state.words.filter((w) => w.status === 'done' && isCorrect(w));
+  const chars = doneWords.reduce((n, w) => n + w.letters.length + 1, 0);
+  const minutes = state.startedAt === null ? 0 : (player.getCurrentTime() - state.startedAt) / 60;
+  return {
+    wpm: minutes > 0.05 ? Math.round(chars / 5 / minutes) : 0,
+    acc: state.keystrokes ? Math.round((state.correctKeys / state.keystrokes) * 100) : 100,
+    words: doneWords.length
+  };
+}
+
+function updateStats() {
+  const s = stats();
+  $('stat-wpm').textContent = s.wpm;
+  $('stat-acc').textContent = `${s.acc}%`;
+  $('stat-words').textContent = `${s.words}/${state.words.length}`;
+}
+
+function finish() {
+  if (state.finished) return;
+  state.finished = true;
+  const s = stats();
+  $('res-wpm').textContent = s.wpm;
+  $('res-acc').textContent = `${s.acc}%`;
+  $('res-words').textContent = `${s.words}/${state.words.length}`;
+  $('result').classList.remove('hidden');
+}
+
+function restart() {
+  if (!state) return;
+  $('result').classList.add('hidden');
+  state.words.forEach((w) => { w.typed = ''; w.status = 'pending'; });
+  Object.assign(state, { current: 0, shown: 0, keystrokes: 0, correctKeys: 0, startedAt: null, finished: false });
+  state.words.forEach((_, i) => renderWord(i));
+  placeCaret();
+  if (playerReady) { player.seekTo(0, true); player.playVideo(); }
+}
+
+function togglePlay() {
+  if (!playerReady) return;
+  if (isPlaying()) player.pauseVideo();
+  else player.playVideo();
+}
+
+function isPlaying() {
+  return playerReady && player.getPlayerState() === YT.PlayerState.PLAYING;
+}
+
+function loadPlayer(videoId) {
+  if (player) {
+    if (playerReady) player.cueVideoById(videoId);
+    return;
+  }
+  const create = () => {
+    player = new YT.Player('yt', {
+      videoId,
+      playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+      events: {
+        onReady: () => { playerReady = true; },
+        onStateChange: (e) => {
+          if (!state) return;
+          if (e.data === YT.PlayerState.PLAYING) { setStatus(''); window.focus(); }
+          if (e.data === YT.PlayerState.PAUSED) setStatus('En pausa · pulsa enter para continuar');
+          if (e.data === YT.PlayerState.ENDED) finish();
+        }
+      }
+    });
+  };
+  if (window.YT && window.YT.Player) create();
+  else window.onYouTubeIframeAPIReady = create;
+}
+
+function offsetKey() {
+  return `jotahscript.offset.${song.id}`;
+}
+
+function getOffset() {
+  try {
+    const v = localStorage.getItem(offsetKey());
+    return v === null ? song.offset : Number(v);
+  } catch {
+    return song.offset;
+  }
+}
+
+function changeOffset(delta) {
+  const v = Math.round((getOffset() + delta) * 100) / 100;
+  try { localStorage.setItem(offsetKey(), String(v)); } catch {}
+  updateOffsetLabel();
+}
+
+function updateOffsetLabel() {
+  const v = getOffset();
+  $('offset').textContent = `${v > 0 ? '+' : ''}${v.toFixed(2)}s`;
+}
+
+function setStatus(text) {
+  $('status').textContent = text;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+document.addEventListener('keydown', onKey);
+window.addEventListener('blur', () => {
+  if (!state) return;
+  $('typing').classList.add('blur');
+  setStatus('Haz clic en la letra para seguir escribiendo');
+});
+window.addEventListener('focus', () => {
+  $('typing').classList.remove('blur');
+  if (state && isPlaying()) setStatus('');
+});
+$('typing').addEventListener('click', () => window.focus());
+$('again').addEventListener('click', restart);
+$('home-btn').addEventListener('click', () => { location.hash = ''; });
