@@ -5,6 +5,7 @@ const WORD_CHAR = /[\p{L}\p{N}]/u;
 const MAX_SECONDS_PER_WORD = 0.7;
 const MAX_VOICE_SECONDS = 1.2;
 const OFFSET_STEP = 0.25;
+const SEEK_STEP = 5;
 const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1];
 const DEFAULT_SPEED = 0.85;
 const SPEED_KEY = 'jotahscript.speed';
@@ -285,6 +286,7 @@ function onKey(e) {
   if (e.key === '[' || e.key === ']') { changeOffset(e.key === ']' ? OFFSET_STEP : -OFFSET_STEP); return; }
   if (e.key === '-' || e.key === '=' || e.key === '+') { e.preventDefault(); changeSpeed(e.key === '-' ? -1 : 1); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); toggleWaitMode(); return; }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seek(e.key === 'ArrowRight' ? SEEK_STEP : -SEEK_STEP); return; }
   if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
 
   let w = state.words[state.current];
@@ -394,6 +396,40 @@ function restart() {
   state.words.forEach((_, i) => renderWord(i));
   placeCaret();
   if (playerReady) { player.seekTo(0, true); player.playVideo(); }
+}
+
+function seek(delta) {
+  if (!state || !playerReady) return;
+  const duration = player.getDuration() || 0;
+  const to = Math.max(0, Math.min(Math.max(0, duration - 1), player.getCurrentTime() + delta));
+  player.seekTo(to, true);
+
+  const t = to + getOffset();
+  let shown = state.words.findIndex((w) => w.time > t);
+  if (shown < 0) shown = state.words.length;
+  // Typing resumes at the start of the line being sung at the new position.
+  const lineStart = shown > 0 ? state.lines[state.words[shown - 1].line].words[0] : 0;
+
+  if (delta > 0 && lineStart > state.current) {
+    for (let i = state.current; i < lineStart; i++) {
+      if (state.words[i].status !== 'done') state.words[i].status = 'missed';
+    }
+    state.current = lineStart;
+  } else if (delta < 0 && lineStart < state.current) {
+    for (let i = lineStart; i < state.words.length; i++) {
+      state.words[i].typed = '';
+      state.words[i].status = 'pending';
+    }
+    state.current = lineStart;
+    state.finished = false;
+    $('result').classList.add('hidden');
+  }
+
+  state.shown = shown;
+  state.voice = -1;
+  state.words.forEach((_, i) => renderWord(i));
+  placeCaret();
+  if (state.waiting) resumeFromWait();
 }
 
 function togglePlay() {
