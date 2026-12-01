@@ -1,5 +1,7 @@
 // Guided "Help" tour: spotlights each part of the app, step by step.
 // Steps 2–5 show the game view with invented demo text, then everything is restored.
+import { t } from './i18n.js';
+
 const $ = (id) => document.getElementById(id);
 const panel = $('panel');
 
@@ -8,16 +10,11 @@ const DEMO_LINES = `
   <div class="line"><span class="word">we</span><span class="word">sing</span><span class="word">along</span></div>`;
 
 const STEPS = [
-  { target: () => document.querySelector('.list-area'), demo: false, title: 'Elige una canción',
-    text: 'Haz clic en cualquier canción de la lista. Puedes buscar por nombre, artista o idioma, o filtrar con las banderas.' },
-  { target: () => $('typing'), demo: true, title: 'Escribe la primera palabra',
-    text: 'Pulsa <b>enter</b> para empezar y escribe la letra mientras suena. Cada letra correcta se pone en verde y con <b>espacio</b> pasas a la siguiente palabra.' },
-  { target: () => document.querySelector('.song-info'), demo: true, title: 'La música te espera',
-    text: 'Si te quedas atrás, la canción se detiene hasta que sigas escribiendo. Aquí te avisamos qué palabra te falta.' },
-  { target: () => document.querySelector('.controls'), demo: true, title: 'Tus controles',
-    text: 'Baja o sube la <b>velocidad</b> (- / +), retrocede o adelanta 3s (← / →), pausa con <b>enter</b> o reinicia con <b>ctrl r</b>.' },
-  { target: () => $('ctl-home'), demo: true, title: 'Volver al inicio',
-    text: 'Con este botón, o la tecla <b>esc</b>, regresas a la lista de canciones.' },
+  { target: () => document.querySelector('.list-area'), demo: false, title: 'tour.1t', text: 'tour.1p' },
+  { target: () => $('typing'), demo: true, title: 'tour.2t', text: 'tour.2p' },
+  { target: () => document.querySelector('.song-info'), demo: true, title: 'tour.3t', text: 'tour.3p' },
+  { target: () => document.querySelector('.controls'), demo: true, title: 'tour.4t', text: 'tour.4p' },
+  { target: () => $('ctl-home'), demo: true, title: 'tour.5t', text: 'tour.5p' },
 ];
 
 let step = -1;
@@ -28,8 +25,8 @@ function enterDemo() {
   if (saved) return;
   saved = { title: $('song-title').innerHTML, status: $('status').innerHTML, lines: $('lines').innerHTML, bar: $('bar').style.width };
   panel.classList.add('playing', 'tour-demo');
-  $('song-title').innerHTML = '<b>Canción de ejemplo</b><span>Artista</span><small>(English)</small>';
-  $('status').innerHTML = 'Te falta escribir <b>“blue”</b>';
+  $('song-title').innerHTML = `<b>${t('tour.demoTitle')}</b><span>${t('tour.demoArtist')}</span><small>(English)</small>`;
+  $('status').innerHTML = t('st.waitWord', { word: 'blue' });
   $('lines').innerHTML = DEMO_LINES;
   $('bar').style.width = '18%';
 }
@@ -67,14 +64,14 @@ function show(i) {
   if (s.demo) enterDemo(); else exitDemo();
   const last = i === STEPS.length - 1;
   card.innerHTML = `
-    <div class="tour-step">Paso ${i + 1} de ${STEPS.length}</div>
-    <h3>${s.title}</h3>
-    <p>${s.text}</p>
+    <div class="tour-step">${t('tour.step', { i: i + 1, n: STEPS.length })}</div>
+    <h3>${t(s.title)}</h3>
+    <p>${t(s.text)}</p>
     <div class="tour-nav">
       <div class="tour-dots">${STEPS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
-      ${last ? '' : '<button class="tour-skip" data-go="close">Saltar</button>'}
-      ${i > 0 ? '<button data-go="prev">Anterior</button>' : ''}
-      <button class="tour-next" data-go="${last ? 'close' : 'next'}">${last ? '¡Entendido!' : 'Siguiente'}</button>
+      ${last ? '' : `<button class="tour-skip" data-go="close">${t('tour.skip')}</button>`}
+      ${i > 0 ? `<button data-go="prev">${t('tour.prev')}</button>` : ''}
+      <button class="tour-next" data-go="${last ? 'close' : 'next'}">${t(last ? 'tour.done' : 'tour.next')}</button>
     </div>`;
   place();
   card.querySelector('.tour-next').focus({ preventScroll: true });
@@ -109,7 +106,7 @@ function open() {
   root = document.createElement('div');
   root.className = 'tour';
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Cómo usar jotahscript');
+  root.setAttribute('aria-label', t('help.title'));
   root.innerHTML = '<div class="tour-hole"></div><div class="tour-card"></div>';
   document.body.appendChild(root);
   hole = root.querySelector('.tour-hole');

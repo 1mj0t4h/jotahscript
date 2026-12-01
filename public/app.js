@@ -1,4 +1,5 @@
-﻿import { loadLibrary, parseLrc } from './library.js';
+﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter } from './i18n.js';
+import { loadLibrary, parseLrc } from './library.js';
 
 const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -54,7 +55,7 @@ async function showHome() {
         <span class="t">${escapeHtml(s.title)}</span>
         <span class="a">${escapeHtml(s.artist)}</span>
       </span>
-      <span class="lang">${languageLabel(s.language)}${s.copyrighted ? `<span class="copy" title="Canción con derechos de autor © ${escapeHtml(s.artist)} y sus titulares. Se reproduce desde YouTube solo con fines educativos.">©</span>` : ''}</span>
+      <span class="lang">${languageLabel(s.language)}${s.copyrighted ? `<span class="copy" title="${escapeHtml(t('copyright', { artist: s.artist }))}">©</span>` : ''}</span>
     </a>`).join('');
   applyFilters();
 }
@@ -64,7 +65,7 @@ const LANGUAGE_NAMES = {
   spanish: 'español espanol castellano',
   portuguese: 'portugués portugues português'
 };
-let langFilter = '';
+let langFilter = filterLanguage();
 const LANGUAGE_LABELS = { english: 'English', spanish: 'Español', portuguese: 'Português' };
 
 function languageLabel(language) {
@@ -105,7 +106,7 @@ function applyFilters() {
 
   $('no-results').classList.toggle('hidden', matches.length > 0 || !rows.length);
   $('page-info').textContent = matches.length
-    ? `${first + 1}–${Math.min(first + perPage, matches.length)} de ${matches.length} canciones`
+    ? t('pageInfo', { a: first + 1, b: Math.min(first + perPage, matches.length), n: matches.length })
     : '';
   $('first-page').disabled = $('prev-page').disabled = page === 0;
   $('last-page').disabled = $('next-page').disabled = page >= pages - 1;
@@ -134,15 +135,25 @@ window.addEventListener('resize', () => { if (!$('panel').classList.contains('pl
 $('search').addEventListener('input', () => goToPage(0));
 for (const flag of document.querySelectorAll('.flag')) {
   flag.addEventListener('click', () => {
-    langFilter = langFilter === flag.dataset.lang ? '' : flag.dataset.lang;
-    for (const f of document.querySelectorAll('.flag')) {
-      const on = f.dataset.lang === langFilter;
-      f.classList.toggle('active', on);
-      f.setAttribute('aria-pressed', on);
-    }
+    setLang(langFromFilter(flag.dataset.lang));
     goToPage(0);
   });
 }
+// The selected flag is the UI language and the song filter at the same time (English by default).
+function syncFlags() {
+  langFilter = filterLanguage();
+  for (const f of document.querySelectorAll('.flag')) {
+    const on = f.dataset.lang === langFilter;
+    f.classList.toggle('active', on);
+    f.setAttribute('aria-pressed', on);
+  }
+}
+document.addEventListener('langchange', () => {
+  syncFlags();
+  if (!$('panel').classList.contains('playing')) showHome();
+});
+applyI18n();
+syncFlags();
 
 async function openSong(s) {
   stopSong();
@@ -152,7 +163,7 @@ async function openSong(s) {
   const lang = LANGUAGE_LABELS[(s.language || '').toLowerCase()] || s.language;
   $('song-title').innerHTML = `<b>${escapeHtml(s.title)}</b><span>${escapeHtml(s.artist)}</span>${lang ? `<small>(${escapeHtml(lang)})</small>` : ''}`;
   $('lines').innerHTML = '';
-  setStatus('Cargando letra…');
+  setStatus(t('st.loading'));
   loadPlayer(s.youtubeId);
 
   try {
@@ -161,10 +172,10 @@ async function openSong(s) {
     if (!lrc) throw new Error('Lyrics not found');
     buildState(parseLrc(lrc));
     renderLines();
-    if (!isPlaying()) setStatus('Pulsa enter o haz clic en el video para empezar');
+    if (!isPlaying()) setStatus(t('st.start'));
     rafId = requestAnimationFrame(tick);
   } catch (err) {
-    setStatus('No se encontró la letra sincronizada de esta canción.');
+    setStatus(t('st.notFound'));
   }
 }
 
@@ -529,11 +540,11 @@ function loadPlayer(videoId) {
           }
           if (e.data === YT.PlayerState.PAUSED) {
             if (state.waiting) showWaitHint();
-            else setStatus('En pausa · pulsa enter para continuar');
+            else setStatus(t('st.paused'));
           }
           if (e.data === YT.PlayerState.ENDED) {
             if (state.current >= state.words.length) finish();
-            else setStatus('La canción terminó · termina de escribir la letra');
+            else setStatus(t('st.ended'));
           }
         }
       }
@@ -576,12 +587,12 @@ function showWaitHint() {
   const word = w.chars.join('');
   const typedLen = [...w.typed].length;
   if (typedLen >= w.letters.length) {
-    $('status').innerHTML = 'Te falta poner un <kbd>espacio</kbd> para escribir la próxima palabra';
+    $('status').innerHTML = t('st.waitSpace');
   } else if (typedLen > 0) {
     const rest = w.letters.slice(typedLen).map((k) => w.chars[k]).join('');
-    $('status').innerHTML = `Te falta terminar <b>"${escapeHtml(word)}"</b> · faltan <b>${escapeHtml(rest)}</b>`;
+    $('status').innerHTML = t('st.waitFinish', { word: escapeHtml(word), rest: escapeHtml(rest) });
   } else {
-    $('status').innerHTML = `Te falta ${voiceOn ? 'decir o escribir' : 'escribir'} <b>"${escapeHtml(word)}"</b>`;
+    $('status').innerHTML = t(voiceOn ? 'st.waitWordVoice' : 'st.waitWord', { word: escapeHtml(word) });
   }
 }
 
@@ -655,7 +666,7 @@ function plainWord(text) {
 function toggleVoice() {
   if (voiceOn) { stopVoice(); return; }
   if (!SpeechRecognition) {
-    setStatus('Tu navegador no soporta reconocimiento de voz. Prueba con Chrome o Edge.');
+    setStatus(t('st.noSpeech'));
     return;
   }
   voiceOn = true;

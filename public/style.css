@@ -122,7 +122,8 @@ button.ghost { background: transparent; color: var(--text); border: 1px solid va
 .search::placeholder { color: var(--dim); }
 .search:focus { border-color: var(--text); }
 .flags { display: flex; gap: 10px; }
-.flag { padding: 0; background: none; border: 0; border-radius: 4px; opacity: .5; transition: opacity .15s; line-height: 0; }
+.flag { padding: 0; background: none; border: 0; border-radius: 4px; opacity: .4; transition: opacity .15s; line-height: 0; }
+.flag:hover { opacity: .7; }
 .flag.active { opacity: 1; }
 .flag svg { width: 33px; height: 22px; border-radius: 4px; display: block; }
 .empty { color: var(--dim); text-align: center; margin-top: 40px; }
@@ -184,9 +185,6 @@ body.on-home { height: 100vh; overflow: hidden; }
 :root[data-theme="light"] .search:focus { background: #ffffff; border-color: #9ca3af; }
 :root[data-theme="light"] .song-row:hover { background: #f5f6f8; border-color: transparent; }
 :root[data-theme="light"] .song-row .t { color: #111113; }
-:root[data-theme="light"] .flag { opacity: .45; filter: saturate(.6); transition: opacity .15s, filter .15s; }
-:root[data-theme="light"] .flag:hover { opacity: .75; }
-:root[data-theme="light"] .flag.active { opacity: 1; filter: none; }
 :root[data-theme="light"] .page-btn { background: #ffffff; border-color: #dfe2e6; color: #4b5563; }
 :root[data-theme="light"] .page-btn:hover:not(:disabled) { border-color: #9ca3af; color: var(--text); }
 :root[data-theme="light"] .page-btn.active { background: #18181b; border-color: #18181b; color: #ffffff; }
