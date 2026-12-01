@@ -161,7 +161,7 @@ async function openSong(s) {
     if (!lrc) throw new Error('Lyrics not found');
     buildState(parseLrc(lrc));
     renderLines();
-    if (!isPlaying()) setStatus('Pulsa espacio o haz clic en el video para empezar');
+    if (!isPlaying()) setStatus('Pulsa enter o haz clic en el video para empezar');
     rafId = requestAnimationFrame(tick);
   } catch (err) {
     setStatus('No se encontró la letra sincronizada de esta canción.');
@@ -337,7 +337,7 @@ function onKey(e) {
   if ($('play').classList.contains('hidden')) return;
   if (e.key === 'Escape') { act('home'); return; }
   if (!state) return;
-  const shortcut = { '-': 'slower', '=': 'faster', '+': 'faster', ArrowLeft: 'back', ArrowRight: 'fwd' }[e.key];
+  const shortcut = { Enter: 'play', '-': 'slower', '=': 'faster', '+': 'faster', ArrowLeft: 'back', ArrowRight: 'fwd' }[e.key];
   if (shortcut && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); act(shortcut); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'r') { e.preventDefault(); act('restart'); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); act('wait'); return; }
@@ -363,9 +363,7 @@ function onKey(e) {
 
   if (e.key === ' ') {
     e.preventDefault();
-    // Space ends a word you are typing; with nothing typed it plays / pauses.
     if (w.typed) nextWord();
-    else act('play');
     return;
   }
 
@@ -519,7 +517,7 @@ function loadPlayer(videoId) {
             if (player.getPlaybackRate() !== getSpeed()) applySpeed();
           }
           if (e.data === YT.PlayerState.PAUSED) {
-            setStatus(state.waiting ? (voiceOn ? 'Esperando a que digas o escribas la palabra…' : 'Esperando a que escribas la palabra…') : 'En pausa · pulsa espacio para continuar');
+            setStatus(state.waiting ? (voiceOn ? 'Esperando a que digas o escribas la palabra…' : 'Esperando a que escribas la palabra…') : 'En pausa · pulsa enter para continuar');
           }
           if (e.data === YT.PlayerState.ENDED) {
             if (state.current >= state.words.length) finish();
