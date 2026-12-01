@@ -570,7 +570,6 @@ document.addEventListener('keydown', onKey);
 window.addEventListener('blur', () => {
   if (!state) return;
   $('typing').classList.add('blur');
-  setStatus('Haz clic en la letra para seguir escribiendo');
 });
 window.addEventListener('focus', () => {
   $('typing').classList.remove('blur');

@@ -52,15 +52,12 @@
 
   <main id="play" class="view hidden">
     <section class="stage">
-      <div class="stage-top">
-        <a href="#" class="logo" aria-label="jotahscript">jotah<span class="logo-next"><span class="logo-caret"></span>script</span></a>
+      <div class="stage-top"><a href="#" class="logo" aria-label="jotahscript">jotah<span class="logo-next"><span class="logo-caret"></span>script</span></a></div>
+      <div class="song-bar">
         <div class="video">
           <div id="yt"></div>
           <div class="video-shield" id="shield" title="Reproducir / pausar"></div>
         </div>
-      </div>
-      <div class="song-bar">
-        <button id="ctl-home" class="ctl" title="Volver (esc)" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><kbd>← esc</kbd></button>
         <div class="song-info">
           <div id="song-title" class="song-title"></div>
           <div id="status" class="status">Cargando letra…</div>
@@ -85,6 +82,7 @@
           <div class="ctl ctl-display" title="Velocidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></svg><span class="lbl">Velocidad</span><b id="speed">85%</b></div>
           <button id="ctl-faster" class="ctl" title="Rápido (+)" data-action="faster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5l7 7-7 7M4 5l7 7-7 7"/></svg><span class="lbl">Rápido</span><kbd>+</kbd></button>
         </div>
+        <button id="ctl-home" class="ctl" title="Volver (esc)" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Volver</span><kbd>esc</kbd></button>
       </div>
     </section>
   </main>
