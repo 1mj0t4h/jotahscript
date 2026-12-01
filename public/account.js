@@ -296,6 +296,19 @@ export function songScore({ correctLetters, totalLetters, lyricsSeconds, elapsed
   return Math.max(0, Math.min(1000, Math.round(1000 * accuracy * timeIndex)));
 }
 
+/** This week's crown of every song: { songId: { username, score } }. Empty when nobody has played. */
+export async function loadCrowns() {
+  const sdk = await ready;
+  if (!sdk) return {};
+  try {
+    const snap = await sdk.getDocs(sdk.collection(sdk.db, 'weeks', String(weekNumber()), 'songs'));
+    return Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+  } catch (err) {
+    console.warn('Could not load the song crowns', err);
+    return {};
+  }
+}
+
 /** Saves a finished song for the signed-in player. Returns 'saved', 'guest' or 'error'. */
 export async function recordSong({ songId, score }) {
   const sdk = await ready;
@@ -308,6 +321,8 @@ export async function recordSong({ songId, score }) {
     const next = await sdk.runTransaction(sdk.db, async (tx) => {
       const snap = await tx.get(ref);
       const weekSnap = await tx.get(weekRef);
+      const crownRef = sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'songs', song);
+      const crownSnap = await tx.get(crownRef);
       const p = snap.exists() ? snap.data() : null;
       if (!p?.username) throw new Error('No profile');
       // This week's board: the best score of each song, reset every Monday (UTC).
@@ -326,6 +341,10 @@ export async function recordSong({ songId, score }) {
           bestSong: best === score ? song : w.bestSong,
           updatedAt: sdk.serverTimestamp()
         });
+        // The song's crown: whoever has its highest score this week.
+        if (score > (crownSnap.exists() ? crownSnap.data().score : -1)) {
+          tx.set(crownRef, { uid: user.uid, username: p.username, color: colorOf(p, user.uid), score });
+        }
       }
       const today = localDay();
       let streak;

@@ -10,6 +10,7 @@ const FOOTER = {
 
 const STRINGS = {
   en: {
+    'crown.title': 'Best score this week: @{user} with {score} points',
     'edit.color': 'Avatar color', 'edit.banner': 'Banner', 'banner.doodle': 'Doodles', 'banner.waves': 'Waves', 'banner.confetti': 'Confetti', 'banner.night': 'Night', 'banner.plain': 'Plain',
     'profile.you': 'Profile', 'profile.joined': 'Joined {date}', 'profile.onlyYou': 'only you can see this', 'profile.stats': 'Statistics',
     'profile.bestStreakShort': 'best: {n}', 'profile.week': 'points this week', 'profile.score': 'best score',
@@ -82,6 +83,7 @@ const STRINGS = {
     'tour.5t': 'Back to home', 'tour.5p': 'With this button, or the <b>esc</b> key, you go back to the song list.',
   },
   es: {
+    'crown.title': 'Mejor puntaje de la semana: @{user} con {score} puntos',
     'edit.color': 'Color del avatar', 'edit.banner': 'Banner', 'banner.doodle': 'Dibujos', 'banner.waves': 'Olas', 'banner.confetti': 'Confeti', 'banner.night': 'Noche', 'banner.plain': 'Liso',
     'profile.you': 'Perfil', 'profile.joined': 'Se unió en {date}', 'profile.onlyYou': 'solo lo ves tú', 'profile.stats': 'Estadísticas',
     'profile.bestStreakShort': 'mejor: {n}', 'profile.week': 'puntos esta semana', 'profile.score': 'mejor puntaje',
@@ -154,6 +156,7 @@ const STRINGS = {
     'tour.5t': 'Volver al inicio', 'tour.5p': 'Con este botón, o la tecla <b>esc</b>, regresas a la lista de canciones.',
   },
   pt: {
+    'crown.title': 'Melhor pontuação da semana: @{user} com {score} pontos',
     'edit.color': 'Cor do avatar', 'edit.banner': 'Banner', 'banner.doodle': 'Desenhos', 'banner.waves': 'Ondas', 'banner.confetti': 'Confete', 'banner.night': 'Noite', 'banner.plain': 'Liso',
     'profile.you': 'Perfil', 'profile.joined': 'Entrou em {date}', 'profile.onlyYou': 'só você vê isso', 'profile.stats': 'Estatísticas',
     'profile.bestStreakShort': 'melhor: {n}', 'profile.week': 'pontos esta semana', 'profile.score': 'melhor pontuação',

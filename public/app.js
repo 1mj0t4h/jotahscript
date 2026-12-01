@@ -1,6 +1,6 @@
 ﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter } from './i18n.js';
 import { loadLibrary, parseLrc } from './library.js';
-import { songScore, recordSong } from './account.js';
+import { songScore, recordSong, loadCrowns } from './account.js';
 
 const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -59,6 +59,22 @@ async function showHome() {
       <span class="lang">${languageLabel(s.language)}${s.copyrighted ? `<span class="copy" title="${escapeHtml(t('copyright', { artist: s.artist }))}">©</span>` : ''}</span>
     </a>`).join('');
   applyFilters();
+  showCrowns();
+}
+
+// A crown with the @username of this week's best score on each song.
+async function showCrowns() {
+  const crowns = await loadCrowns();
+  for (const row of $('song-list').querySelectorAll('.song-row')) {
+    const c = crowns[row.getAttribute('href').replace('#/play/', '')];
+    row.querySelector('.crown')?.remove();
+    if (!c?.username) continue;
+    const el = document.createElement('span');
+    el.className = 'crown';
+    el.title = t('crown.title', { user: c.username, score: c.score });
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span>@${escapeHtml(c.username)}</span><b>${c.score}</b>`;
+    row.querySelector('.lang').prepend(el);
+  }
 }
 
 // Every name a language goes by in English, Spanish and Portuguese, so any of them finds it in the search box.

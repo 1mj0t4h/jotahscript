@@ -28,6 +28,20 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != name;
     }
 
+    // Crown of each song this week: weeks/{week}/songs/{songId} = the player with its highest score.
+    // It can only be taken with a higher score that is also saved on the player's weekly board.
+    match /weeks/{week}/songs/{song} {
+      allow read: if true;
+      allow create, update: if request.auth != null && isThisWeek(week)
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'color', 'score'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.score is int
+        && request.resource.data.score == getAfter(/databases/$(database)/documents/weeks/$(week)/players/$(request.auth.uid)).data.scores[song]
+        && request.resource.data.username == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && request.resource.data.color in colors()
+        && (resource == null || request.resource.data.score > resource.data.score);
+    }
+
     // Weekly board: weeks/{week}/players/{uid}, the best score of each song this week.
     // {week} must be the current week (Monday 00:00 UTC), so every Monday starts a new top.
     match /weeks/{week}/players/{uid} {
