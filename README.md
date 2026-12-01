@@ -1,4 +1,4 @@
-﻿# jotahscript
+# jotahscript
 
 A simple web app to practice a language through music. A song plays and its lyrics appear word by word, in sync with the audio. Type each word as fast as you can to train listening, reading and writing at the same time.
 
@@ -16,15 +16,17 @@ Then open http://localhost:5173.
 
 | Key | Action |
 | --- | --- |
-| Enter | Play / pause |
 | Letters | Type the current word |
 | Space | Go to the next word |
 | Backspace | Delete the last letter |
-| Tab | Restart the song |
-| Ctrl + Y | Assisted mode: pause the song until you type the word being sung (on by default) |
-| `-` / `+` | Slow down or speed up playback (85% by default) |
-| `[` / `]` | Shift the lyrics timing by 0.25 s |
+| Enter | Play / pause |
+| ← / → | Go back / forward 3 s |
+| Ctrl + R | Restart the song |
+| Ctrl + Y | Wait mode: pause the song until you type the word being sung (on by default) |
+| `-` / `+` | Slow down or speed up playback |
 | Esc | Back to the song list |
+
+Typing ahead of the song jumps playback to the word you just finished, so you always hear it as you complete it.
 
 ## How it works
 
@@ -42,7 +44,7 @@ export const songs = [
 ];
 ```
 
-The title and artist are read from the video, and the synced lyrics are looked up automatically. Lyric videos titled `Artist - Song` work best.
+The title and artist are read from the video, and the synced lyrics are looked up automatically. Prefer the official audio upload from the artist or label (or the auto-generated "Artist - Topic" upload), and set `artist` and `track` explicitly.
 
 Optional fields:
 
@@ -52,6 +54,18 @@ Optional fields:
 | `language` | Label shown on the song card. |
 | `offset` | Default lyrics timing shift in seconds. |
 
+## Legal and content
+
+jotahscript is an open, non-commercial project made for learning and fun. It is not affiliated with, endorsed by or sponsored by any artist, record label, YouTube or LRCLIB.
+
+- **No third-party content is stored in this repository.** It only contains code and a list of YouTube links (`public/songs.js`).
+- **Audio and video** are played with the official [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference), from the uploads hosted on YouTube. The player stays visible on the page; nothing is downloaded, recorded or extracted. Use of the player is subject to the [YouTube Terms of Service](https://www.youtube.com/t/terms).
+- **Lyrics** are requested at runtime by the visitor's browser from the public [LRCLIB](https://lrclib.net) API and are never saved by this project. Lyrics remain the property of their songwriters and publishers.
+- **Thumbnails** are loaded directly from YouTube.
+- When adding songs, link the official upload from the artist or label whenever possible.
+
+If you own the rights to any content shown here and want it removed, please [open an issue](https://github.com/1mj0t4h/jotahscript/issues) and it will be taken down promptly.
+
 ## License
 
-MIT
+The source code is released under the [MIT License](LICENSE). The license covers only the code in this repository. It does not cover songs, lyrics, videos, thumbnails or any other third-party content, which belong to their respective owners.

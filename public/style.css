@@ -127,7 +127,7 @@ button.ghost { background: transparent; color: var(--text); border: 1px solid va
 .empty { color: var(--dim); text-align: center; margin-top: 40px; }
 
 body.on-home { height: 100vh; overflow: hidden; }
-#home { height: 100vh; display: flex; flex-direction: column; padding-top: 22px; padding-bottom: 28px; }
+#home { height: 100vh; display: flex; flex-direction: column; padding-top: 22px; padding-bottom: 12px; }
 .home-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 4px; margin-bottom: 16px; min-height: 24px; }
 .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(180deg, var(--panel-a), var(--panel-b)); box-shadow: 0 20px 60px var(--shadow), inset 0 1px 0 rgba(var(--fg-rgb), .04); overflow: hidden; }
 .list-area { flex: 1; min-height: 0; overflow: hidden; padding: 10px 12px; }
@@ -158,7 +158,7 @@ body.on-home { height: 100vh; overflow: hidden; }
 /* The panel switches between the song list and the game. */
 .panel:not(.playing) .play-only, .panel.playing .home-only { display: none !important; }
 .song-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
-.song-head .video { width: 96px; flex: none; border-radius: 6px; opacity: .5; }
+.song-head .video { width: 112px; flex: none; border-radius: 6px; opacity: 1; }
 .stage-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 28px 16px; }
 .stage-body .heard { flex: none; }
 .heard:empty { display: none; }
@@ -194,3 +194,7 @@ body.on-home { height: 100vh; overflow: hidden; }
 :root[data-theme="light"] .theme-toggle .sun { color: var(--bg); }
 
 .ctl.unavailable, .ctl.unavailable:hover { color: var(--dim); opacity: .4; cursor: not-allowed; background: rgba(var(--fg-rgb), .03); }
+
+.site-footer { flex: none; margin-top: 10px; text-align: center; color: var(--dim); font-size: 11px; line-height: 1.5; }
+.site-footer a { text-decoration: underline; text-underline-offset: 2px; }
+.site-footer a:hover { color: var(--text); }
