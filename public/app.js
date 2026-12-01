@@ -603,7 +603,7 @@ window.addEventListener('focus', () => {
 $('typing').addEventListener('click', () => window.focus());
 $('shield').addEventListener('click', togglePlay);
 const ACTIONS = {
-  voice: () => toggleVoice(),
+  voice: () => {}, // Voice mode is not available yet.
   wait: () => toggleWaitMode(),
   play: () => togglePlay(),
   back: () => seek(-SEEK_STEP),
@@ -625,6 +625,14 @@ function act(name) {
   clearTimeout(btn.flashTimer);
   btn.flashTimer = setTimeout(() => btn.classList.remove('flash'), 250);
 }
+
+$('theme-toggle').addEventListener('click', (e) => {
+  const light = document.documentElement.dataset.theme !== 'light';
+  if (light) document.documentElement.dataset.theme = 'light';
+  else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('jotahscript.theme', light ? 'light' : 'dark'); } catch {}
+  e.currentTarget.blur();
+});
 
 for (const btn of document.querySelectorAll('.ctl[data-action]')) {
   btn.addEventListener('mousedown', (e) => e.preventDefault());
