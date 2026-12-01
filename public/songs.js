@@ -1,5 +1,5 @@
 // Each entry only needs a YouTube link. Title, artist and synced lyrics are detected automatically.
-// Optional fields: artist, track, language, offset (seconds).
+// Optional fields: artist, track, language, offset (seconds), copyrighted (defaults to true; set false for free-licence songs).
 export const songs = [
   { url: 'https://www.youtube.com/watch?v=A1OdwOySkFg', language: 'English', artist: 'Joy Crookes', track: "Feet Don't Fail Me Now" },
   { url: 'https://www.youtube.com/watch?v=odeHP8N4LKc', language: 'English', artist: 'Tame Impala', track: 'Let It Happen' },

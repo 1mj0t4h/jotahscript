@@ -34,6 +34,7 @@ async function resolveSong(entry) {
     artist: entry.artist || parsed.artist,
     title: entry.track || parsed.track || videoTitle || youtubeId,
     language: entry.language || '',
+    copyrighted: entry.copyrighted !== false,
     offset: entry.offset || 0
   };
 

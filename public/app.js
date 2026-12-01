@@ -54,7 +54,7 @@ async function showHome() {
         <span class="t">${escapeHtml(s.title)}</span>
         <span class="a">${escapeHtml(s.artist)}</span>
       </span>
-      <span class="lang">${languageLabel(s.language)}</span>
+      <span class="lang">${languageLabel(s.language)}${s.copyrighted ? `<span class="copy" title="Canción con derechos de autor © ${escapeHtml(s.artist)} y sus titulares. Se reproduce desde YouTube solo con fines educativos.">©</span>` : ''}</span>
     </a>`).join('');
   applyFilters();
 }
