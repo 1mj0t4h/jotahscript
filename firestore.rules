@@ -13,6 +13,39 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    // Weekly board: weeks/{week}/players/{uid}, the best score of each song this week.
+    // {week} must be the current week (Monday 00:00 UTC), so every Monday starts a new top.
+    match /weeks/{week}/players/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid) && isThisWeek(week) && validWeek()
+        && w().scores.keys().hasOnly([w().lastSong])
+        && w().best == w().scores[w().lastSong] && w().bestSong == w().lastSong;
+      allow update: if isOwner(uid) && isThisWeek(week) && validWeek()
+        && request.time > resource.data.updatedAt + duration.value(60, 's')
+        && w().scores.diff(resource.data.scores).affectedKeys().hasOnly([w().lastSong])
+        && w().scores[w().lastSong] > resource.data.scores.get(w().lastSong, -1)
+        && ((w().scores[w().lastSong] > resource.data.best && w().best == w().scores[w().lastSong] && w().bestSong == w().lastSong)
+          || (w().scores[w().lastSong] <= resource.data.best && w().best == resource.data.best && w().bestSong == resource.data.bestSong));
+    }
+
+    function w() { return request.resource.data; }
+
+    function isThisWeek(week) {
+      return int(week) == math.floor((request.time.toMillis() / 86400000 + 3) / 7);
+    }
+
+    function validWeek() {
+      let keys = ['name', 'photo', 'scores', 'lastSong', 'best', 'bestSong', 'updatedAt'];
+      return w().keys().hasAll(keys) && w().keys().hasOnly(keys)
+        && w().name is string && w().name.size() > 0 && w().name.size() <= 40
+        && w().photo is string && w().photo.size() <= 500
+        && w().scores is map && w().scores.size() <= 200
+        && w().lastSong is string && w().lastSong.size() > 0 && w().lastSong.size() <= 120
+        && w().scores[w().lastSong] is int && w().scores[w().lastSong] >= 0 && w().scores[w().lastSong] <= 1000
+        && w().best is int && w().bestSong is string
+        && w().updatedAt == request.time;
+    }
+
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }

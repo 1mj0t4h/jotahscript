@@ -317,3 +317,9 @@ body.on-home { height: 100vh; overflow: hidden; }
 }
 .dialog-body form { position: static; padding: 0; }
 .dialog-body .login-form { flex-direction: row; gap: 8px; }
+.filters .theme-toggle { margin-left: auto; }
+.filters .ranking-btn { margin-left: 0; }
+.week-bar { display: flex; align-items: center; gap: 10px; }
+.week-song { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(var(--fg-rgb), .04); color: var(--text); font: 13px var(--font); }
+.week-song option { background: var(--panel-a); color: var(--text); }
+.week-reset { flex: none; color: var(--dim); font-size: 12px; }

@@ -1,10 +1,12 @@
 // Login (Google or a magic link sent by email), player stats and the public ranking, on Firebase.
 import { t, applyI18n } from './i18n.js';
 import { firebaseConfig } from './firebase-config.js';
+import { loadLibrary } from './library.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.10.0';
 const EMAIL_KEY = 'jotahscript.loginEmail';
-const BOARDS = { streak: 'bestStreak', songs: 'songsCompleted', score: 'bestScore' };
+const BOARDS = { streak: 'bestStreak', songs: 'songsCompleted' };
+const DAY = 86400000;
 const $ = (id) => document.getElementById(id);
 
 let fb = null;       // { auth, db, ...sdk functions } once loaded
@@ -208,11 +210,29 @@ export async function recordSong({ songId, score }) {
   const sdk = await ready;
   if (!sdk || !user) return 'guest';
   const ref = sdk.doc(sdk.db, 'users', user.uid);
+  const weekRef = sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'players', user.uid);
+  const song = String(songId).slice(0, 120);
   try {
     const next = await sdk.runTransaction(sdk.db, async (tx) => {
       const snap = await tx.get(ref);
+      const weekSnap = await tx.get(weekRef);
       if (!snap.exists()) throw new Error('No profile');
       const p = snap.data();
+      // This week's board: the best score of each song, reset every Monday (UTC).
+      const w = weekSnap.exists() ? weekSnap.data() : null;
+      const old = w?.scores?.[song] ?? -1;
+      if (score > old) {
+        const best = Math.max(w?.best ?? 0, score);
+        tx.set(weekRef, {
+          name: p.name,
+          photo: p.photo,
+          scores: { ...(w?.scores || {}), [song]: score },
+          lastSong: song,
+          best,
+          bestSong: best === score ? song : w.bestSong,
+          updatedAt: sdk.serverTimestamp()
+        });
+      }
       const today = localDay();
       let streak;
       if (today === p.lastDay) streak = p.streak;
@@ -226,7 +246,7 @@ export async function recordSong({ songId, score }) {
         lastDay: Math.max(today, p.lastDay),
         songsCompleted: p.songsCompleted + 1,
         bestScore: better ? score : p.bestScore,
-        bestSong: better ? String(songId).slice(0, 120) : p.bestSong,
+        bestSong: better ? song : p.bestSong,
         updatedAt: sdk.serverTimestamp()
       };
       tx.set(ref, data);
@@ -248,24 +268,63 @@ async function openRanking() {
   await showBoard(board);
 }
 
+// Weeks start on Monday 00:00 UTC. Day 0 (1970-01-01) was a Thursday.
+function weekNumber(ms = Date.now()) {
+  return Math.floor((Math.floor(ms / DAY) + 3) / 7);
+}
+
+function resetText() {
+  const left = ((weekNumber() + 1) * 7 - 3) * DAY - Date.now();
+  const days = Math.floor(left / DAY);
+  const hours = Math.floor((left % DAY) / 3600000);
+  return t('rank.resets', { d: days, h: hours });
+}
+
+async function fillSongSelect() {
+  const select = $('week-song');
+  const current = select.value;
+  const songs = await loadLibrary();
+  select.innerHTML = `<option value="">${escapeHtml(t('rank.allSongs'))}</option>`
+    + songs.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.title)} · ${escapeHtml(s.artist)}</option>`).join('');
+  select.value = current;
+}
+
 async function showBoard(name) {
   board = name;
-  document.querySelectorAll('.rank-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.board === name));
+  $('week-song').addEventListener('change', () => showBoard('week'));
+document.querySelectorAll('.rank-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.board === name));
+  const weekly = name === 'week';
+  $('week-bar').classList.toggle('hidden', !weekly);
   const list = $('ranking-list');
   if (!firebaseConfig) { list.innerHTML = `<li class="rank-empty">${t('login.notReady')}</li>`; return; }
   list.innerHTML = `<li class="rank-empty">${t('rank.loading')}</li>`;
   try {
     const sdk = await ready;
-    const field = BOARDS[name];
-    const q = sdk.query(sdk.collection(sdk.db, 'users'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
+    let q;
+    let value;
+    let unit = t(`rank.unit.${name}`);
+    if (weekly) {
+      $('week-reset').textContent = resetText();
+      await fillSongSelect();
+      const song = $('week-song').value;
+      const field = song ? new sdk.FieldPath('scores', song) : 'best';
+      q = sdk.query(sdk.collection(sdk.db, 'weeks', String(weekNumber()), 'players'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
+      value = (p) => (song ? p.scores?.[song] : p.best);
+    } else {
+      const field = BOARDS[name];
+      q = sdk.query(sdk.collection(sdk.db, 'users'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
+      value = (p) => p[field];
+    }
+    const key = weekly ? `week:${$('week-song').value}` : name;
+    showBoard.key = key;
     const rows = (await sdk.getDocs(q)).docs;
-    if (board !== name) return;
-    if (!rows.length) { list.innerHTML = `<li class="rank-empty">${t('rank.empty')}</li>`; return; }
+    if (showBoard.key !== key || board !== name) return;
+    if (!rows.length) { list.innerHTML = `<li class="rank-empty">${t(weekly ? 'rank.emptyWeek' : 'rank.empty')}</li>`; return; }
     list.innerHTML = rows.map((docSnap, i) => {
       const p = docSnap.data();
       const me = user && docSnap.id === user.uid;
       const avatar = p.photo ? `<img src="${escapeHtml(p.photo)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="avatar-letter">${escapeHtml((p.name || '?')[0].toUpperCase())}</span>`;
-      return `<li class="rank-row${me ? ' me' : ''}"><span class="rank-n">${i + 1}</span>${avatar}<span class="rank-name">${escapeHtml(p.name || '?')}</span><b class="rank-value">${p[field]}</b><span class="rank-unit">${t(`rank.unit.${name}`)}</span></li>`;
+      return `<li class="rank-row${me ? ' me' : ''}"><span class="rank-n">${i + 1}</span>${avatar}<span class="rank-name">${escapeHtml(p.name || '?')}</span><b class="rank-value">${value(p) ?? 0}</b><span class="rank-unit">${unit}</span></li>`;
     }).join('');
   } catch (err) {
     list.innerHTML = `<li class="rank-empty">${t('rank.error')}</li>`;
