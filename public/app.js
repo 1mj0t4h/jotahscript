@@ -45,14 +45,15 @@ async function showHome() {
   $('result').classList.add('hidden');
   $('home').classList.remove('hidden');
   const songs = await loadLibrary();
-  $('song-list').innerHTML = songs.map((s) => `
-    <a class="song-card" href="#/play/${s.id}" data-search="${escapeHtml(searchText(s))}" data-lang="${escapeHtml(s.language)}">
-      <img src="https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg" alt="">
-      <div class="meta">
-        <div class="t">${escapeHtml(s.title)}</div>
-        <div class="a">${escapeHtml(s.artist)}</div>
-        ${s.language ? `<div class="lang">${escapeHtml(s.language)}</div>` : ''}
-      </div>
+  $('song-list').innerHTML = songs.map((s, i) => `
+    <a class="song-row" href="#/play/${s.id}" data-search="${escapeHtml(searchText(s))}" data-lang="${escapeHtml(s.language)}">
+      <span class="n">${i + 1}</span>
+      <img src="https://i.ytimg.com/vi/${s.youtubeId}/mqdefault.jpg" alt="" loading="lazy">
+      <span class="info">
+        <span class="t">${escapeHtml(s.title)}</span>
+        <span class="a">${escapeHtml(s.artist)}</span>
+      </span>
+      <span class="lang">${languageLabel(s.language)}</span>
     </a>`).join('');
   applyFilters();
 }
@@ -63,6 +64,13 @@ const LANGUAGE_NAMES = {
   portuguese: 'portugués portugues português'
 };
 let langFilter = '';
+const LANGUAGE_LABELS = { english: 'Inglés', spanish: 'Español', portuguese: 'Portugués' };
+
+function languageLabel(language) {
+  if (!language) return '';
+  const flag = document.querySelector(`.flag[data-lang="${language}"] svg`);
+  return `${flag ? flag.outerHTML : ''}<span>${escapeHtml(LANGUAGE_LABELS[language.toLowerCase()] || language)}</span>`;
+}
 
 function normalize(text) {
   return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -473,7 +481,7 @@ function loadPlayer(videoId) {
             if (player.getPlaybackRate() !== getSpeed()) applySpeed();
           }
           if (e.data === YT.PlayerState.PAUSED) {
-            setStatus(state.waiting ? 'Esperando a que escribas la palabra…' : 'En pausa · pulsa enter para continuar');
+            setStatus(state.waiting ? (voiceOn ? 'Esperando a que digas o escribas la palabra…' : 'Esperando a que escribas la palabra…') : 'En pausa · pulsa enter para continuar');
           }
           if (e.data === YT.PlayerState.ENDED) {
             if (state.current >= state.words.length) finish();
@@ -582,19 +590,26 @@ function startRecognition() {
   recognition.interimResults = true;
   voiceConsumed = [];
   recognition.onresult = onSpeech;
+  recognition.onstart = () => setHeard('escuchando…');
   recognition.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-      setStatus('Permiso de micrófono denegado.');
-      stopVoice();
-    }
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    const messages = {
+      'not-allowed': 'Permiso de micrófono denegado. Actívalo en el candado de la barra de direcciones.',
+      'service-not-allowed': 'El navegador no permite el reconocimiento de voz aquí. Prueba con Chrome.',
+      'audio-capture': 'No se encontró ningún micrófono.',
+      network: 'No se pudo conectar al servicio de voz del navegador.'
+    };
+    setHeard(messages[e.error] || `Error de voz: ${e.error}`, true);
+    if (e.error !== 'network') stopVoice(true);
   };
   // Chrome stops listening after a pause; keep it going while voice mode is on.
   recognition.onend = () => { if (voiceOn) startRecognition(); };
   try { recognition.start(); } catch {}
 }
 
-function stopVoice() {
+function stopVoice(keepMessage = false) {
   voiceOn = false;
+  if (!keepMessage) setHeard('');
   if (recognition) {
     recognition.onend = null;
     try { recognition.abort(); } catch {}
@@ -613,19 +628,55 @@ function onSpeech(e) {
   if (!state || state.finished) return;
   for (let r = e.resultIndex; r < e.results.length; r++) {
     const result = e.results[r];
-    const spoken = result[0].transcript.split(/\s+/).map(plainWord).filter(Boolean);
-    // The last word of an interim result may still change, so wait for it.
-    const ready = result.isFinal ? spoken.length : spoken.length - 1;
-    for (let k = voiceConsumed[r] || 0; k < ready; k++) matchSpoken(spoken[k]);
-    voiceConsumed[r] = Math.max(voiceConsumed[r] || 0, ready);
+    const transcript = result[0].transcript.trim();
+    if (transcript) setHeard(transcript);
+    const spoken = transcript.split(/\s+/).map(plainWord).filter(Boolean);
+    let k = voiceConsumed[r] || 0;
+    while (k < spoken.length) {
+      const used = matchSpoken(spoken, k);
+      // The last word of an interim result may still change: keep it unless it matched.
+      if (!used && !result.isFinal && k === spoken.length - 1) break;
+      k += used || 1;
+    }
+    voiceConsumed[r] = k;
   }
 }
 
-function matchSpoken(word) {
+function setHeard(text, isError = false) {
+  const el = $('heard');
+  el.textContent = text ? `🎙 ${text}` : '';
+  el.classList.toggle('error', isError);
+}
+
+// Lenient comparison: speech engines often differ by a letter or an apostrophe.
+function similar(a, b) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 3) return false;
+  return editDistance(a, b) <= (Math.max(a.length, b.length) >= 6 ? 2 : 1);
+}
+
+function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+function matchSpoken(spoken, k) {
+  if (!state || state.finished) return 0;
   const limit = Math.min(state.words.length, Math.max(state.shown, state.current + 1), state.current + VOICE_LOOKAHEAD);
   for (let i = state.current; i < limit; i++) {
     const w = state.words[i];
-    if (plainWord(w.letters.map((k) => w.chars[k]).join('')) !== word) continue;
+    const target = plainWord(w.letters.map((c) => w.chars[c]).join(''));
+    let used = 0;
+    if (similar(spoken[k], target)) used = 1;
+    else if (k + 1 < spoken.length && similar(spoken[k] + spoken[k + 1], target)) used = 2;
+    if (!used) continue;
     for (let j = state.current; j < i; j++) {
       state.words[j].status = 'missed';
       renderWord(j);
@@ -636,6 +687,7 @@ function matchSpoken(word) {
     state.keystrokes += w.letters.length;
     state.correctKeys += w.letters.length;
     nextWord();
-    return;
+    return used;
   }
+  return 0;
 }
