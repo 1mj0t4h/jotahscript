@@ -10,6 +10,7 @@ const FOOTER = {
 
 const STRINGS = {
   en: {
+    'players.title': '{n} players finished this song',
     'rank.emptyTitle': 'No one here yet', 'rank.emptyText': 'Finish a song and take first place.', 'rank.howTitle': 'How points work',
     'crown.title': 'Best score this week: @{user} with {score} points',
     'edit.color': 'Avatar color', 'edit.banner': 'Banner', 'banner.doodle': 'Doodles', 'banner.waves': 'Waves', 'banner.confetti': 'Confetti', 'banner.night': 'Night', 'banner.plain': 'Plain',
@@ -84,6 +85,7 @@ const STRINGS = {
     'tour.5t': 'Back to home', 'tour.5p': 'With this button, or the <b>esc</b> key, you go back to the song list.',
   },
   es: {
+    'players.title': '{n} personas terminaron esta canción',
     'rank.emptyTitle': 'Todavía no hay nadie', 'rank.emptyText': 'Termina una canción y quédate con el primer puesto.', 'rank.howTitle': 'Cómo se calculan los puntos',
     'crown.title': 'Mejor puntaje de la semana: @{user} con {score} puntos',
     'edit.color': 'Color del avatar', 'edit.banner': 'Banner', 'banner.doodle': 'Dibujos', 'banner.waves': 'Olas', 'banner.confetti': 'Confeti', 'banner.night': 'Noche', 'banner.plain': 'Liso',
@@ -158,6 +160,7 @@ const STRINGS = {
     'tour.5t': 'Volver al inicio', 'tour.5p': 'Con este botón, o la tecla <b>esc</b>, regresas a la lista de canciones.',
   },
   pt: {
+    'players.title': '{n} pessoas terminaram esta música',
     'rank.emptyTitle': 'Ainda não tem ninguém', 'rank.emptyText': 'Termine uma música e fique com o primeiro lugar.', 'rank.howTitle': 'Como os pontos funcionam',
     'crown.title': 'Melhor pontuação da semana: @{user} com {score} pontos',
     'edit.color': 'Cor do avatar', 'edit.banner': 'Banner', 'banner.doodle': 'Desenhos', 'banner.waves': 'Ondas', 'banner.confetti': 'Confete', 'banner.night': 'Noite', 'banner.plain': 'Liso',

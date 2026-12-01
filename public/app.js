@@ -1,6 +1,7 @@
 ﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter } from './i18n.js';
 import { loadLibrary, parseLrc } from './library.js';
-import { songScore, recordSong, loadCrowns } from './account.js';
+import { songScore, recordSong, loadCrowns, loadSongStats } from './account.js';
+import { blobSvg, COLORS } from './avatar.js';
 
 const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -56,10 +57,26 @@ async function showHome() {
         <span class="t">${escapeHtml(s.title)}</span>
         <span class="a">${escapeHtml(s.artist)}</span>
       </span>
+      <span class="players" data-players></span>
       <span class="lang">${languageLabel(s.language)}${s.copyrighted ? `<span class="copy" title="${escapeHtml(t('copyright', { artist: s.artist }))}">©</span>` : ''}</span>
     </a>`).join('');
   applyFilters();
   showCrowns();
+  showPlayers();
+}
+
+// Up to 3 player balls and how many people finished each song; a gray ball and 0 when nobody has.
+async function showPlayers() {
+  const stats = await loadSongStats();
+  for (const row of $('song-list').querySelectorAll('.song-row')) {
+    const st = stats[row.getAttribute('href').replace('#/play/', '')];
+    const n = st?.players || 0;
+    const faces = n ? (st.faces || []).filter((c) => COLORS[c]).slice(0, 3) : ['gray'];
+    const cell = row.querySelector('[data-players]');
+    cell.classList.toggle('none', !n);
+    cell.title = t('players.title', { n });
+    cell.innerHTML = `<span class="faces">${(faces.length ? faces : ['gray']).map((c) => blobSvg(c)).join('')}</span><b>${n}</b>`;
+  }
 }
 
 // A crown with the @username of this week's best score on each song.

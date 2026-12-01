@@ -341,6 +341,19 @@ export async function loadCrowns() {
   }
 }
 
+/** How many players finished each song: { songId: { players, faces: [color, …] } }. */
+export async function loadSongStats() {
+  const sdk = await ready;
+  if (!sdk) return {};
+  try {
+    const snap = await sdk.getDocs(sdk.collection(sdk.db, 'songStats'));
+    return Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+  } catch (err) {
+    console.warn('Could not load song stats', err);
+    return {};
+  }
+}
+
 /** Saves a finished song for the signed-in player. Returns 'saved', 'guest' or 'error'. */
 export async function recordSong({ songId, score }) {
   const sdk = await ready;
@@ -355,6 +368,11 @@ export async function recordSong({ songId, score }) {
       const weekSnap = await tx.get(weekRef);
       const crownRef = sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'songs', song);
       const crownSnap = await tx.get(crownRef);
+      // Players per song (all time): one plays/{song}/players/{uid} doc each, and a counter with 3 faces.
+      const playRef = sdk.doc(sdk.db, 'plays', song, 'players', user.uid);
+      const statRef = sdk.doc(sdk.db, 'songStats', song);
+      const playSnap = await tx.get(playRef);
+      const statSnap = playSnap.exists() ? null : await tx.get(statRef);
       const p = snap.exists() ? snap.data() : null;
       if (!p?.username) throw new Error('No profile');
       // This week's board: the best score of each song, reset every Monday (UTC).
@@ -377,6 +395,12 @@ export async function recordSong({ songId, score }) {
         if (score > (crownSnap.exists() ? crownSnap.data().score : -1)) {
           tx.set(crownRef, { uid: user.uid, username: p.username, color: colorOf(p, user.uid), score });
         }
+      }
+      if (!playSnap.exists()) {
+        const color = colorOf(p, user.uid);
+        const stat = statSnap.exists() ? statSnap.data() : { players: 0, faces: [] };
+        tx.set(playRef, { color });
+        tx.set(statRef, { players: stat.players + 1, faces: [color, ...(stat.faces || [])].slice(0, 3) });
       }
       const today = localDay();
       let streak;
@@ -426,13 +450,29 @@ function resetText() {
   return t('rank.resets', { d: days, h: hours });
 }
 
+// Song picker for the weekly board: a styled list with its own scroll instead of the browser's select.
+let weekSong = '';
+
 async function fillSongSelect() {
-  const select = $('week-song');
-  const current = select.value;
   const songs = await loadLibrary();
-  select.innerHTML = `<option value="">${escapeHtml(t('rank.allSongs'))}</option>`
-    + songs.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.title)} · ${escapeHtml(s.artist)}</option>`).join('');
-  select.value = current;
+  const items = [{ id: '', title: t('rank.allSongs'), artist: '' }, ...songs];
+  const current = items.find((s) => s.id === weekSong) || items[0];
+  $('week-song-label').innerHTML = current.id
+    ? `<b>${escapeHtml(current.title)}</b><small>${escapeHtml(current.artist)}</small>`
+    : `<b>${escapeHtml(current.title)}</b>`;
+  $('week-song-menu').innerHTML = items.map((s) => `
+    <li role="option" data-song="${escapeHtml(s.id)}" aria-selected="${s.id === weekSong}">
+      ${s.id ? `<img src="https://i.ytimg.com/vi/${escapeHtml(s.youtubeId)}/default.jpg" alt="" loading="lazy">` : '<span class="all-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg></span>'}
+      <span><b>${escapeHtml(s.title)}</b>${s.artist ? `<small>${escapeHtml(s.artist)}</small>` : ''}</span>
+    </li>`).join('');
+}
+
+function toggleSongMenu(open) {
+  const menu = $('week-song-menu');
+  const show = open ?? menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', !show);
+  $('week-song').setAttribute('aria-expanded', show);
+  if (show) menu.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
 async function showBoard(name) {
@@ -450,7 +490,7 @@ async function showBoard(name) {
     if (weekly) {
       $('week-reset').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>${escapeHtml(resetText())}`;
       await fillSongSelect();
-      const song = $('week-song').value;
+      const song = weekSong;
       const field = song ? new sdk.FieldPath('scores', song) : 'best';
       q = sdk.query(sdk.collection(sdk.db, 'weeks', String(weekNumber()), 'players'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
       value = (p) => (song ? p.scores?.[song] : p.best);
@@ -459,7 +499,7 @@ async function showBoard(name) {
       q = sdk.query(sdk.collection(sdk.db, 'users'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
       value = (p) => p[field];
     }
-    const key = weekly ? `week:${$('week-song').value}` : name;
+    const key = weekly ? `week:${weekSong}` : name;
     showBoard.key = key;
     const rows = (await sdk.getDocs(q)).docs.filter((d) => d.data().username);
     if (showBoard.key !== key || board !== name) return;
@@ -502,7 +542,18 @@ function escapeHtml(s) {
 
 $('account-btn').addEventListener('click', openAccount);
 $('ranking-btn').addEventListener('click', openRanking);
-$('week-song').addEventListener('change', () => showBoard('week'));
+$('week-song').addEventListener('click', () => toggleSongMenu());
+$('week-song-menu').addEventListener('click', (e) => {
+  const li = e.target.closest('[data-song]');
+  if (!li) return;
+  weekSong = li.dataset.song;
+  toggleSongMenu(false);
+  showBoard('week');
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('.song-picker')) toggleSongMenu(false); });
+$('ranking-dialog').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('week-song-menu').classList.contains('hidden')) { e.preventDefault(); toggleSongMenu(false); }
+});
 $('rank-info-btn').addEventListener('click', () => {
   const open = $('rank-info').classList.toggle('hidden') === false;
   $('rank-info-btn').setAttribute('aria-expanded', open);

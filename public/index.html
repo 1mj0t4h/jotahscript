@@ -216,7 +216,10 @@
         <button class="rank-tab" role="tab" data-board="week" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="fill"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span data-i18n="rank.tab.week">Weekly</span></button>
       </div>
       <div id="week-bar" class="week-bar hidden">
-        <select id="week-song" class="week-song" aria-label="Song" data-i18n-attr="aria-label:rank.song"></select>
+        <div class="song-picker">
+          <button id="week-song" class="week-song" type="button" aria-haspopup="listbox" aria-expanded="false" data-i18n-attr="aria-label:rank.song"><span id="week-song-label"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <ul id="week-song-menu" class="song-menu hidden" role="listbox"></ul>
+        </div>
         <span id="week-reset" class="week-reset"></span>
       </div>
       <div id="ranking-list" class="rank-board" aria-live="polite"></div>

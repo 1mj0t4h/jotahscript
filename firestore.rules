@@ -28,6 +28,30 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != name;
     }
 
+    // Who finished each song (all time): plays/{song}/players/{uid}, one per player, and
+    // songStats/{song} = { players: count, faces: up to 3 latest avatar colors }.
+    // The counter only moves by one, together with a new player's first play doc.
+    match /plays/{song}/players/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['color']) && request.resource.data.color in colors()
+        && getAfter(/databases/$(database)/documents/songStats/$(song)).data.players
+          == (exists(/databases/$(database)/documents/songStats/$(song))
+            ? get(/databases/$(database)/documents/songStats/$(song)).data.players : 0) + 1;
+    }
+
+    match /songStats/{song} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['players', 'faces'])
+        && request.resource.data.players is int
+        && request.resource.data.players == (resource == null ? 0 : resource.data.players) + 1
+        && request.resource.data.faces is list && request.resource.data.faces.size() <= 3
+        && request.resource.data.faces.size() >= 1 && request.resource.data.faces[0] in colors()
+        && !exists(/databases/$(database)/documents/plays/$(song)/players/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/plays/$(song)/players/$(request.auth.uid));
+    }
+
     // Crown of each song this week: weeks/{week}/songs/{songId} = the player with its highest score.
     // It can only be taken with a higher score that is also saved on the player's weekly board.
     match /weeks/{week}/songs/{song} {
