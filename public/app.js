@@ -11,6 +11,14 @@ const DEFAULT_SPEED = 0.85;
 const SPEED_KEY = 'jotahscript.speed';
 const WAIT_KEY = 'jotahscript.wait';
 
+// Voice mode: speech recognition marks a word as correct when the spoken word matches it.
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const VOICE_LANGS = { english: 'en-US', spanish: 'es-ES', portuguese: 'pt-BR' };
+const VOICE_LOOKAHEAD = 3;
+let recognition = null;
+let voiceOn = false;
+let voiceConsumed = [];
+
 let waitMode = true;
 try { waitMode = localStorage.getItem(WAIT_KEY) !== '0'; } catch {}
 
@@ -122,6 +130,7 @@ async function videoDuration(videoId) {
 }
 
 function stopSong() {
+  stopVoice();
   cancelAnimationFrame(rafId);
   if (playerReady) player.pauseVideo();
   state = null;
@@ -286,6 +295,7 @@ function onKey(e) {
   if (e.key === '[' || e.key === ']') { changeOffset(e.key === ']' ? OFFSET_STEP : -OFFSET_STEP); return; }
   if (e.key === '-' || e.key === '=' || e.key === '+') { e.preventDefault(); changeSpeed(e.key === '-' ? -1 : 1); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); toggleWaitMode(); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === 'm') { e.preventDefault(); toggleVoice(); return; }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seek(e.key === 'ArrowRight' ? SEEK_STEP : -SEEK_STEP); return; }
   if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
 
@@ -543,7 +553,89 @@ window.addEventListener('focus', () => {
 });
 $('typing').addEventListener('click', () => window.focus());
 $('shield').addEventListener('click', togglePlay);
+$('voice-toggle').addEventListener('click', (e) => { toggleVoice(); e.currentTarget.blur(); });
 $('wait-toggle').addEventListener('click', (e) => { toggleWaitMode(); e.currentTarget.blur(); });
 updateWaitLabel();
 $('again').addEventListener('click', restart);
 $('home-btn').addEventListener('click', () => { location.hash = ''; });
+
+
+function plainWord(text) {
+  return String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+function toggleVoice() {
+  if (voiceOn) { stopVoice(); return; }
+  if (!SpeechRecognition) {
+    setStatus('Tu navegador no soporta reconocimiento de voz. Prueba con Chrome o Edge.');
+    return;
+  }
+  voiceOn = true;
+  startRecognition();
+  updateVoiceLabel();
+}
+
+function startRecognition() {
+  recognition = new SpeechRecognition();
+  recognition.lang = VOICE_LANGS[(song?.language || '').toLowerCase()] || 'en-US';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  voiceConsumed = [];
+  recognition.onresult = onSpeech;
+  recognition.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      setStatus('Permiso de micrófono denegado.');
+      stopVoice();
+    }
+  };
+  // Chrome stops listening after a pause; keep it going while voice mode is on.
+  recognition.onend = () => { if (voiceOn) startRecognition(); };
+  try { recognition.start(); } catch {}
+}
+
+function stopVoice() {
+  voiceOn = false;
+  if (recognition) {
+    recognition.onend = null;
+    try { recognition.abort(); } catch {}
+    recognition = null;
+  }
+  updateVoiceLabel();
+}
+
+function updateVoiceLabel() {
+  const btn = $('voice-toggle');
+  btn.classList.toggle('on', voiceOn);
+  btn.querySelector('b').textContent = voiceOn ? 'on' : 'off';
+}
+
+function onSpeech(e) {
+  if (!state || state.finished) return;
+  for (let r = e.resultIndex; r < e.results.length; r++) {
+    const result = e.results[r];
+    const spoken = result[0].transcript.split(/\s+/).map(plainWord).filter(Boolean);
+    // The last word of an interim result may still change, so wait for it.
+    const ready = result.isFinal ? spoken.length : spoken.length - 1;
+    for (let k = voiceConsumed[r] || 0; k < ready; k++) matchSpoken(spoken[k]);
+    voiceConsumed[r] = Math.max(voiceConsumed[r] || 0, ready);
+  }
+}
+
+function matchSpoken(word) {
+  const limit = Math.min(state.words.length, Math.max(state.shown, state.current + 1), state.current + VOICE_LOOKAHEAD);
+  for (let i = state.current; i < limit; i++) {
+    const w = state.words[i];
+    if (plainWord(w.letters.map((k) => w.chars[k]).join('')) !== word) continue;
+    for (let j = state.current; j < i; j++) {
+      state.words[j].status = 'missed';
+      renderWord(j);
+    }
+    state.current = i;
+    if (state.startedAt === null) state.startedAt = performance.now();
+    w.typed = w.letters.map((k) => w.chars[k]).join('');
+    state.keystrokes += w.letters.length;
+    state.correctKeys += w.letters.length;
+    nextWord();
+    return;
+  }
+}
