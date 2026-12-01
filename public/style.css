@@ -202,17 +202,24 @@ body.on-home { height: 100vh; overflow: hidden; }
 
 .add-song { flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: rgba(var(--fg-rgb), .04); color: var(--text); font-size: 16px; font-weight: 500; line-height: 1; }
 .add-song:hover { background: rgba(var(--fg-rgb), .1); }
-.add-dialog { width: min(480px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-a); color: var(--text); box-shadow: 0 20px 60px var(--shadow); }
-.add-dialog::backdrop { background: rgba(0, 0, 0, .55); }
-.add-dialog form { position: relative; padding: 24px 26px; }
-.add-dialog h2 { margin: 0 0 16px; font-size: 18px; }
-.add-dialog h3 { margin: 0 0 6px; font-size: 14px; }
-.add-dialog section + section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-.add-dialog p { margin: 0 0 8px; color: var(--dim); font-size: 13px; line-height: 1.5; }
-.add-dialog p.note { font-size: 12px; }
+.add-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--panel-a); color: var(--text); box-shadow: 0 20px 60px var(--shadow); }
+.add-dialog::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(2px); }
+.add-dialog form { position: relative; padding: 26px; display: flex; flex-direction: column; gap: 12px; }
+.dialog-head h2 { margin: 0 0 6px; font-size: 20px; }
+.dialog-head p { margin: 0 0 4px; color: var(--dim); font-size: 13px; line-height: 1.5; padding-right: 24px; }
+.dialog-card { display: flex; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--fg-rgb), .02); }
+.dialog-card.highlight { border-color: rgba(34, 197, 94, .35); background: rgba(34, 197, 94, .05); }
+.dialog-icon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(var(--fg-rgb), .06); }
+.dialog-card.highlight .dialog-icon { color: var(--ok); background: rgba(34, 197, 94, .12); }
+.dialog-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dialog-card h3 { margin: 2px 0 6px; font-size: 15px; }
+.dialog-card p { margin: 0 0 8px; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.dialog-card p.note { font-size: 11.5px; margin: 8px 0 0; }
+.dialog-card ul { margin: 0 0 10px; padding-left: 18px; color: var(--text); font-size: 13px; line-height: 1.7; }
+.dialog-card .cta-label { margin: 0 0 6px; color: var(--text); font-weight: 600; }
 .dialog-btn { display: inline-block; margin-top: 4px; padding: 8px 14px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; }
 .dialog-socials { display: flex; flex-wrap: wrap; gap: 8px; }
-.dialog-socials a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; color: var(--dim); }
-.dialog-socials a:hover { color: var(--text); }
+.dialog-socials a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; color: var(--text); background: rgba(var(--fg-rgb), .03); }
+.dialog-socials a:hover { background: rgba(var(--fg-rgb), .08); }
 .dialog-close { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; padding: 0; border-radius: 8px; background: transparent; color: var(--dim); font-size: 20px; line-height: 1; }
 .dialog-close:hover { color: var(--text); background: rgba(var(--fg-rgb), .06); }
