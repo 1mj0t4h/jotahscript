@@ -150,7 +150,8 @@ async function openSong(s) {
   document.body.classList.remove('on-home');
   $('result').classList.add('hidden');
   $('play').classList.remove('hidden');
-  $('song-title').innerHTML = `${escapeHtml(s.title)}<small>${escapeHtml(s.artist)}</small>`;
+  const lang = LANGUAGE_LABELS[(s.language || '').toLowerCase()] || s.language;
+  $('song-title').innerHTML = `<b>${escapeHtml(s.title)}</b><span>${escapeHtml(s.artist)}</span>${lang ? `<small>(${escapeHtml(lang)})</small>` : ''}`;
   $('lines').innerHTML = '';
   setStatus('Cargando letra…');
   loadPlayer(s.youtubeId);
