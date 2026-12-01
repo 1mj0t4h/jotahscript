@@ -116,7 +116,8 @@ service cloud.firestore {
 
     function validShape() {
       let keys = ['name', 'username', 'joined', 'photo', 'streak', 'bestStreak', 'lastDay', 'songsCompleted', 'bestScore', 'bestSong', 'updatedAt'];
-      return d().keys().hasAll(keys) && d().keys().hasOnly(keys.concat(['color', 'banner']))
+      return d().keys().hasAll(keys) && d().keys().hasOnly(keys.concat(['color', 'banner', 'socials']))
+        && validSocials(d().get('socials', {}))
         && d().get('color', 'orange') in colors()
         && d().get('banner', 'doodle') in ['doodle', 'waves', 'confetti', 'night', 'plain']
         && d().name is string && d().name.size() > 0 && d().name.size() <= 40
@@ -127,6 +128,18 @@ service cloud.firestore {
         && d().streak is int && d().bestStreak is int && d().lastDay is int
         && d().songsCompleted is int && d().bestScore is int
         && d().updatedAt is timestamp;
+    }
+
+    // Social links: only usernames are stored (the site builds the links), one per known network.
+    function validSocials(s) {
+      let handle = '^[A-Za-z0-9._-]{1,40}$';
+      return s is map && s.keys().hasOnly(['instagram', 'x', 'tiktok', 'youtube', 'github', 'linkedin'])
+        && (!('instagram' in s) || (s.instagram is string && s.instagram.matches(handle)))
+        && (!('x' in s) || (s.x is string && s.x.matches(handle)))
+        && (!('tiktok' in s) || (s.tiktok is string && s.tiktok.matches(handle)))
+        && (!('youtube' in s) || (s.youtube is string && s.youtube.matches(handle)))
+        && (!('github' in s) || (s.github is string && s.github.matches(handle)))
+        && (!('linkedin' in s) || (s.linkedin is string && s.linkedin.matches(handle)));
     }
 
     function isFresh() {
@@ -140,7 +153,7 @@ service cloud.firestore {
     }
 
     function profileOnly() {
-      return d().diff(p()).affectedKeys().hasOnly(['name', 'username', 'photo', 'joined', 'color', 'banner']);
+      return d().diff(p()).affectedKeys().hasOnly(['name', 'username', 'photo', 'joined', 'color', 'banner', 'socials']);
     }
 
     function oneMoreSong() {

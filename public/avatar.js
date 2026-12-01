@@ -120,3 +120,30 @@ export function bannerSvg(banner, color, seed, H = 120) {
   }
   return `<svg class="banner-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${body}</svg>`;
 }
+
+// Social links: only the handle is stored; the link is built here, so nobody can store an arbitrary URL.
+export const SOCIALS = {
+  instagram: { label: 'Instagram', url: (h) => `https://instagram.com/${h}`, icon: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>' },
+  x: { label: 'X', url: (h) => `https://x.com/${h}`, icon: '<path d="M4 4l16 16M20 4L4 20"/>' },
+  tiktok: { label: 'TikTok', url: (h) => `https://www.tiktok.com/@${h}`, icon: '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.5 2.5 4.5 5 4.5"/>' },
+  youtube: { label: 'YouTube', url: (h) => `https://youtube.com/@${h}`, icon: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/>' },
+  github: { label: 'GitHub', url: (h) => `https://github.com/${h}`, icon: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>' },
+  linkedin: { label: 'LinkedIn', url: (h) => `https://www.linkedin.com/in/${h}`, icon: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10.5V16M8 7.5v.01M12 16v-3.2a2.3 2.3 0 0 1 4.6 0V16M12 10.5V16"/>' }
+};
+export const HANDLE = /^[A-Za-z0-9._-]{1,40}$/;
+
+// Accepts "@name", "name" or a pasted profile link, and returns just the handle ('' if invalid).
+export function cleanHandle(value) {
+  let v = String(value || '').trim();
+  if (!v) return '';
+  if (v.includes('/')) v = v.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop();
+  v = v.replace(/^@/, '');
+  return HANDLE.test(v) ? v : null;
+}
+
+export function socialLinks(socials = {}) {
+  return Object.entries(SOCIALS)
+    .filter(([key]) => socials?.[key] && HANDLE.test(socials[key]))
+    .map(([key, s]) => `<a class="social-link social-${key}" href="${s.url(socials[key])}" target="_blank" rel="noopener nofollow" title="${s.label}: @${socials[key]}"><svg viewBox="0 0 24 24" aria-hidden="true">${s.icon}</svg><span>${s.label}</span></a>`)
+    .join('');
+}

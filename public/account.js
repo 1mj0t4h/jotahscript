@@ -2,7 +2,7 @@
 import { t, applyI18n, uiLang } from './i18n.js';
 import { firebaseConfig } from './firebase-config.js';
 import { loadLibrary } from './library.js';
-import { COLORS, BANNERS, colorOf, blobSvg, bannerSvg } from './avatar.js';
+import { COLORS, BANNERS, SOCIALS, colorOf, blobSvg, bannerSvg, cleanHandle, socialLinks } from './avatar.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.10.0';
 const EMAIL_KEY = 'jotahscript.loginEmail';
@@ -141,17 +141,11 @@ async function showProfile() {
   $('profile-banner').innerHTML = banner;
   $('profile-backdrop').innerHTML = bannerSvg(p.banner || 'doodle', colorOf(p, user.uid), `${user.uid}:bg`, 640);
   $('profile-name').textContent = name;
+  $('profile-socials').innerHTML = socialLinks(p.socials);
   $('profile-username').textContent = p.username ? `@${p.username}` : '';
   $('profile-email').textContent = user.email || '';
-  const joined = p.joined?.toDate?.();
-  $('profile-joined').textContent = joined ? t('profile.joined', { date: joined.toLocaleDateString(document.documentElement.lang, { month: 'long', year: 'numeric' }) }) : '';
-  const streak = currentStreak(p);
-  $('profile-stats').innerHTML = [
-    { icon: 'streak', value: streak, label: t('profile.streak'), extra: t('profile.bestStreakShort', { n: p.bestStreak || 0 }) },
-    { icon: 'songs', value: p.songsCompleted || 0, label: t('profile.songs') },
-    { icon: 'week', value: weekBest, label: t('profile.week') },
-    { icon: 'best', value: p.bestScore || 0, label: t('profile.score') }
-  ].map((c) => `<div class="stat-card stat-${c.icon}${c.icon === 'streak' && !streak ? ' off' : ''}"><span class="stat-icon">${ICONS[c.icon]}</span><span class="stat-text"><b>${c.value}</b><span>${escapeHtml(c.label)}</span>${c.extra ? `<small>${escapeHtml(c.extra)}</small>` : ''}</span></div>`).join('');
+  $('profile-joined').textContent = joinedText(p);
+  $('profile-stats').innerHTML = statsHtml(p, weekBest);
   showView('profile-view');
   // This week's best score, read after the dialog is open.
   try {
@@ -159,6 +153,64 @@ async function showProfile() {
     const best = snap.exists() ? snap.data().best || 0 : 0;
     if (best !== weekBest) { weekBest = best; if ($('login-dialog').open && !$('profile-view').classList.contains('hidden')) showProfile(); }
   } catch {}
+}
+
+function joinedText(p) {
+  const joined = p.joined?.toDate?.() || (p.joined?.seconds ? new Date(p.joined.seconds * 1000) : null);
+  return joined ? t('profile.joined', { date: joined.toLocaleDateString(document.documentElement.lang, { month: 'long', year: 'numeric' }) }) : '';
+}
+
+function statsHtml(p, week) {
+  const streak = currentStreak(p);
+  return [
+    { icon: 'streak', value: streak, label: t('profile.streak'), extra: t('profile.bestStreakShort', { n: p.bestStreak || 0 }) },
+    { icon: 'songs', value: p.songsCompleted || 0, label: t('profile.songs') },
+    { icon: 'week', value: week, label: t('profile.week') },
+    { icon: 'best', value: p.bestScore || 0, label: t('profile.score') }
+  ].map((c) => `<div class="stat-card stat-${c.icon}${c.icon === 'streak' && !streak ? ' off' : ''}"><span class="stat-icon">${ICONS[c.icon]}</span><span class="stat-text"><b>${c.value}</b><span>${escapeHtml(c.label)}</span>${c.extra ? `<small>${escapeHtml(c.extra)}</small>` : ''}</span></div>`).join('');
+}
+
+// ---------- Public profile of any player ----------
+
+/** Opens a read-only profile card for a player (from the ranking, the podium or a song's crown). */
+export async function openPlayer(uid) {
+  if (!uid) return;
+  if (user && uid === user.uid && profile?.username) { showProfile(); return; }
+  const dlg = $('player-dialog');
+  const card = $('player-card');
+  card.innerHTML = `<div class="player-loading"><span class="sk-avatar"></span><span class="sk-line"></span><span class="sk-line short"></span></div>`;
+  if (!dlg.open) dlg.showModal();
+  try {
+    const sdk = await ready;
+    const [snap, weekSnap] = await Promise.all([
+      sdk.getDoc(sdk.doc(sdk.db, 'users', uid)),
+      sdk.getDoc(sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'players', uid))
+    ]);
+    if (!snap.exists()) throw new Error('No player');
+    const p = snap.data();
+    const week = weekSnap.exists() ? weekSnap.data().best || 0 : 0;
+    const color = colorOf(p, uid);
+    card.innerHTML = `
+      <div class="profile-backdrop" aria-hidden="true">${bannerSvg(p.banner || 'doodle', color, `${uid}:bg`, 640)}</div>
+      <div class="profile-cover">
+        <div class="profile-banner">${bannerSvg(p.banner || 'doodle', color, uid)}</div>
+        <span class="profile-avatar">${avatarHtml(p, uid)}</span>
+      </div>
+      <div class="profile-head">
+        <div class="profile-ids">
+          <h2>${escapeHtml(p.name || '?')}</h2>
+          <p class="profile-username">@${escapeHtml(p.username || '')}</p>
+          <p class="profile-joined">${escapeHtml(joinedText(p))}</p>
+        </div>
+      </div>
+      <div class="profile-socials">${socialLinks(p.socials)}</div>
+      <h3 class="profile-section">${escapeHtml(t('profile.stats'))}</h3>
+      <div class="profile-stats">${statsHtml(p, week)}</div>
+      <div class="player-foot"></div>`;
+  } catch (err) {
+    card.innerHTML = `<div class="rank-empty"><span class="empty-q">?</span>${blobSvg('gray')}<b>${escapeHtml(t('player.missing'))}</b></div>`;
+    console.warn(err);
+  }
 }
 
 function showEditor(first = false) {
@@ -170,6 +222,10 @@ function showEditor(first = false) {
   editColor = colorOf(profile, user.uid);
   editBanner = BANNERS.includes(profile?.banner) ? profile.banner : 'doodle';
   renderPickers();
+  $('edit-socials').innerHTML = Object.entries(SOCIALS).map(([key, so]) => `
+    <label class="social-input"><svg viewBox="0 0 24 24" aria-hidden="true">${so.icon}</svg>
+      <input class="search" data-social="${key}" placeholder="${so.label}" value="${escapeHtml(profile?.socials?.[key] || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120">
+    </label>`).join('');
   setEditMsg('');
   showView('editor-view');
   $('edit-name').focus();
@@ -200,6 +256,12 @@ async function saveProfile(e) {
   const username = $('edit-username').value.trim().replace(/^@/, '').toLowerCase();
   if (!name) return setEditMsg(t('edit.nameRequired'));
   if (!USERNAME.test(username)) return setEditMsg(t('edit.usernameRule'));
+  const socials = {};
+  for (const input of $('edit-socials').querySelectorAll('[data-social]')) {
+    const handle = cleanHandle(input.value);
+    if (handle === null) { input.focus(); return setEditMsg(t('edit.socialRule', { net: SOCIALS[input.dataset.social].label })); }
+    if (handle) socials[input.dataset.social] = handle;
+  }
   const save = $('edit-save');
   save.disabled = true;
   try {
@@ -212,9 +274,9 @@ async function saveProfile(e) {
     const photo = '';
     const batch = sdk.writeBatch(sdk.db);
     if (!profile) {
-      batch.set(ref, { name, username, photo, color: editColor, banner: editBanner, streak: 0, bestStreak: 0, lastDay: 0, songsCompleted: 0, bestScore: 0, bestSong: '', joined: sdk.serverTimestamp(), updatedAt: sdk.serverTimestamp() });
+      batch.set(ref, { name, username, photo, color: editColor, banner: editBanner, socials, streak: 0, bestStreak: 0, lastDay: 0, songsCompleted: 0, bestScore: 0, bestSong: '', joined: sdk.serverTimestamp(), updatedAt: sdk.serverTimestamp() });
     } else {
-      batch.update(ref, { name, username, photo, color: editColor, banner: editBanner, ...(profile.joined ? {} : { joined: sdk.serverTimestamp() }) });
+      batch.update(ref, { name, username, photo, color: editColor, banner: editBanner, socials, ...(profile.joined ? {} : { joined: sdk.serverTimestamp() }) });
     }
     if (username !== old) {
       batch.set(sdk.doc(sdk.db, 'usernames', username), { uid: user.uid });
@@ -509,7 +571,7 @@ async function showBoard(name) {
     const podium = [players[1], players[0], players[2]].map((x, i) => {
       if (!x) return '<div class="podium-spot empty"></div>';
       const place = [2, 1, 3][i];
-      return `<div class="podium-spot place-${place}${x.me ? ' me' : ''}">
+      return `<div class="podium-spot place-${place}${x.me ? ' me' : ''}" data-uid="${escapeHtml(x.id)}" role="button" tabindex="0">
         ${place === 1 ? '<svg class="podium-crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>' : ''}
         ${avatarHtml(x.p, x.id)}
         <span class="podium-name">${escapeHtml(x.p.name || '?')}</span>
@@ -517,7 +579,7 @@ async function showBoard(name) {
         <span class="podium-step"><b>${x.v}</b><small>${unit}</small><i>${place}</i></span>
       </div>`;
     }).join('');
-    const rest = players.slice(3).map((x, i) => `<li class="rank-row${x.me ? ' me' : ''}"><span class="rank-n">${i + 4}</span>${avatarHtml(x.p, x.id)}<span class="rank-name">${escapeHtml(x.p.name || '?')}<small>@${escapeHtml(x.p.username)}</small></span><b class="rank-value">${x.v}<small>${unit}</small></b></li>`).join('');
+    const rest = players.slice(3).map((x, i) => `<li class="rank-row${x.me ? ' me' : ''}" data-uid="${escapeHtml(x.id)}" role="button" tabindex="0"><span class="rank-n">${i + 4}</span>${avatarHtml(x.p, x.id)}<span class="rank-name">${escapeHtml(x.p.name || '?')}<small>@${escapeHtml(x.p.username)}</small></span><b class="rank-value">${x.v}<small>${unit}</small></b></li>`).join('');
     list.innerHTML = `<div class="podium">${podium}</div>${rest ? `<ol class="rank-list">${rest}</ol>` : ''}`;
   } catch (err) {
     list.innerHTML = emptyBoard(t('rank.error'), '');
@@ -543,6 +605,8 @@ function escapeHtml(s) {
 $('account-btn').addEventListener('click', openAccount);
 $('ranking-btn').addEventListener('click', openRanking);
 $('week-song').addEventListener('click', () => toggleSongMenu());
+$('ranking-list').addEventListener('click', (e) => { const el = e.target.closest('[data-uid]'); if (el) openPlayer(el.dataset.uid); });
+$('ranking-list').addEventListener('keydown', (e) => { const el = e.target.closest('[data-uid]'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPlayer(el.dataset.uid); } });
 $('week-song-menu').addEventListener('click', (e) => {
   const li = e.target.closest('[data-song]');
   if (!li) return;

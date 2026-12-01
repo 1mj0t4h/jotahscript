@@ -172,6 +172,9 @@
         <div class="field"><span data-i18n="edit.banner">Banner</span>
           <div id="edit-banners" class="banner-picks" role="group" data-i18n-attr="aria-label:edit.banner"></div>
         </div>
+        <div class="field"><span data-i18n="edit.socials">Social media</span>
+          <div id="edit-socials" class="social-inputs"></div>
+        </div>
         <p class="edit-private" data-i18n="edit.private">Your email stays private: only you can see it. Everyone else sees your name and @username.</p>
         <p id="edit-msg" class="login-msg error hidden" role="alert"></p>
         <div class="edit-actions">
@@ -193,11 +196,19 @@
           </div>
           <button id="edit-btn" class="ghost edit-btn" type="button" data-i18n-attr="title:edit.title;aria-label:edit.title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span data-i18n="edit.short">Edit</span></button>
         </div>
+        <div id="profile-socials" class="profile-socials"></div>
         <p class="profile-private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="profile-email"></span><small data-i18n="profile.onlyYou">only you can see this</small></p>
         <h3 class="profile-section" data-i18n="profile.stats">Statistics</h3>
         <div id="profile-stats" class="profile-stats"></div>
         <button id="logout-btn" class="logout-btn" type="button" data-i18n="login.logout">Log out</button>
       </div>
+      <form method="dialog"><button class="dialog-close" value="close" aria-label="Close" data-i18n-attr="aria-label:dlg.close">×</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="player-dialog" class="add-dialog small-dialog player-dialog closable" aria-label="Player">
+    <div class="dialog-body">
+      <div id="player-card" class="profile-view"></div>
       <form method="dialog"><button class="dialog-close" value="close" aria-label="Close" data-i18n-attr="aria-label:dlg.close">×</button></form>
     </div>
   </dialog>

@@ -1,6 +1,6 @@
 ﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter } from './i18n.js';
 import { loadLibrary, parseLrc } from './library.js';
-import { songScore, recordSong, loadCrowns, loadSongStats } from './account.js';
+import { songScore, recordSong, loadCrowns, loadSongStats, openPlayer } from './account.js';
 import { blobSvg, COLORS } from './avatar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -79,6 +79,15 @@ async function showPlayers() {
   }
 }
 
+// Clicking a song's crown opens that player's profile instead of the song.
+$('song-list').addEventListener('click', (e) => {
+  const crown = e.target.closest('.crown[data-uid]');
+  if (!crown || !crown.dataset.uid) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openPlayer(crown.dataset.uid);
+}, true);
+
 // A crown with the @username of this week's best score on each song.
 async function showCrowns() {
   const crowns = await loadCrowns();
@@ -88,6 +97,8 @@ async function showCrowns() {
     if (!c?.username) continue;
     const el = document.createElement('span');
     el.className = 'crown';
+    el.dataset.uid = c.uid || '';
+    el.setAttribute('role', 'button');
     el.title = t('crown.title', { user: c.username, score: c.score });
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span>@${escapeHtml(c.username)}</span><b>${c.score}</b>`;
     row.querySelector('.lang').prepend(el);
