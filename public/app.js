@@ -65,7 +65,6 @@ const LANGUAGE_NAMES = {
   spanish: 'español espanol castellano',
   portuguese: 'portugués portugues português'
 };
-let langFilter = filterLanguage();
 const LANGUAGE_LABELS = { english: 'English', spanish: 'Español', portuguese: 'Português' };
 
 function languageLabel(language) {
@@ -93,7 +92,7 @@ function rowsPerPage() {
 function applyFilters() {
   const terms = normalize($('search').value).split(/\s+/).filter(Boolean);
   const rows = [...$('song-list').children];
-  const matches = rows.filter((row) => (!langFilter || row.dataset.lang === langFilter) && terms.every((t) => row.dataset.search.includes(t)));
+  const matches = rows.filter((row) => terms.every((t) => row.dataset.search.includes(t)));
   // Measure with one row visible so the row height is known.
   rows.forEach((row) => row.classList.add('hidden'));
   if (matches[0]) matches[0].classList.remove('hidden');
@@ -136,14 +135,13 @@ $('search').addEventListener('input', () => goToPage(0));
 for (const flag of document.querySelectorAll('.flag')) {
   flag.addEventListener('click', () => {
     setLang(langFromFilter(flag.dataset.lang));
-    goToPage(0);
   });
 }
-// The selected flag is the UI language and the song filter at the same time (English by default).
+// The selected flag only sets the interface language (English by default); songs are filtered with the search box.
 function syncFlags() {
-  langFilter = filterLanguage();
+  const current = filterLanguage();
   for (const f of document.querySelectorAll('.flag')) {
-    const on = f.dataset.lang === langFilter;
+    const on = f.dataset.lang === current;
     f.classList.toggle('active', on);
     f.setAttribute('aria-pressed', on);
   }

@@ -1,4 +1,4 @@
-// Interface language. The selected flag sets both the song filter and the UI language.
+// Interface language, chosen with the flags.
 const STORE_KEY = 'jotahscript.lang';
 export const LANGS = { en: 'English', es: 'Spanish', pt: 'Portuguese' };
 
@@ -51,7 +51,7 @@ const STRINGS = {
     'st.noSpeech': 'Your browser does not support speech recognition. Try Chrome or Edge.',
     'tour.step': 'Step {i} of {n}', 'tour.skip': 'Skip', 'tour.prev': 'Back', 'tour.next': 'Next', 'tour.done': 'Got it!',
     'tour.demoTitle': 'Sample song', 'tour.demoArtist': 'Artist',
-    'tour.1t': 'Pick a song', 'tour.1p': 'Click any song in the list. You can search by name, artist or language; the flags change the language.',
+    'tour.1t': 'Pick a song', 'tour.1p': 'Click any song in the list. Use the search box to find it by name, artist or language. The flags change the page language.',
     'tour.2t': 'Type the first word', 'tour.2p': 'Press <b>enter</b> to start and type the lyrics as the song plays. Each correct letter turns green and <b>space</b> moves to the next word.',
     'tour.3t': 'The music waits for you', 'tour.3p': 'If you fall behind, the song stops until you keep typing. Here we tell you which word is missing.',
     'tour.4t': 'Your controls', 'tour.4p': 'Lower or raise the <b>speed</b> (- / +), go back or forward 3s (← / →), pause with <b>enter</b> or restart with <b>ctrl r</b>.',
@@ -99,7 +99,7 @@ const STRINGS = {
     'st.noSpeech': 'Tu navegador no soporta reconocimiento de voz. Prueba con Chrome o Edge.',
     'tour.step': 'Paso {i} de {n}', 'tour.skip': 'Saltar', 'tour.prev': 'Anterior', 'tour.next': 'Siguiente', 'tour.done': '¡Entendido!',
     'tour.demoTitle': 'Canción de ejemplo', 'tour.demoArtist': 'Artista',
-    'tour.1t': 'Elige una canción', 'tour.1p': 'Haz clic en cualquier canción de la lista. Puedes buscar por nombre, artista o idioma; las banderas cambian el idioma.',
+    'tour.1t': 'Elige una canción', 'tour.1p': 'Haz clic en cualquier canción de la lista. Usa el buscador para encontrarla por nombre, artista o idioma. Las banderas cambian el idioma de la página.',
     'tour.2t': 'Escribe la primera palabra', 'tour.2p': 'Pulsa <b>enter</b> para empezar y escribe la letra mientras suena. Cada letra correcta se pone en verde y con <b>espacio</b> pasas a la siguiente palabra.',
     'tour.3t': 'La música te espera', 'tour.3p': 'Si te quedas atrás, la canción se detiene hasta que sigas escribiendo. Aquí te avisamos qué palabra te falta.',
     'tour.4t': 'Tus controles', 'tour.4p': 'Baja o sube la <b>velocidad</b> (- / +), retrocede o adelanta 3s (← / →), pausa con <b>enter</b> o reinicia con <b>ctrl r</b>.',
@@ -147,7 +147,7 @@ const STRINGS = {
     'st.noSpeech': 'Seu navegador não suporta reconhecimento de voz. Tente o Chrome ou o Edge.',
     'tour.step': 'Passo {i} de {n}', 'tour.skip': 'Pular', 'tour.prev': 'Anterior', 'tour.next': 'Próximo', 'tour.done': 'Entendi!',
     'tour.demoTitle': 'Música de exemplo', 'tour.demoArtist': 'Artista',
-    'tour.1t': 'Escolha uma música', 'tour.1p': 'Clique em qualquer música da lista. Você pode buscar por nome, artista ou idioma; as bandeiras mudam o idioma.',
+    'tour.1t': 'Escolha uma música', 'tour.1p': 'Clique em qualquer música da lista. Use a busca para encontrá-la por nome, artista ou idioma. As bandeiras mudam o idioma da página.',
     'tour.2t': 'Escreva a primeira palavra', 'tour.2p': 'Pressione <b>enter</b> para começar e escreva a letra enquanto toca. Cada letra certa fica verde e com <b>espaço</b> você passa para a próxima palavra.',
     'tour.3t': 'A música espera você', 'tour.3p': 'Se você ficar para trás, a música para até você continuar escrevendo. Aqui avisamos qual palavra está faltando.',
     'tour.4t': 'Seus controles', 'tour.4p': 'Diminua ou aumente a <b>velocidade</b> (- / +), volte ou avance 3s (← / →), pause com <b>enter</b> ou reinicie com <b>ctrl r</b>.',
