@@ -44,6 +44,8 @@ async function showHome() {
   $('play').classList.add('hidden');
   $('result').classList.add('hidden');
   $('home').classList.remove('hidden');
+  document.body.classList.add('on-home');
+  window.scrollTo(0, 0);
   const songs = await loadLibrary();
   $('song-list').innerHTML = songs.map((s, i) => `
     <a class="song-row" href="#/play/${s.id}" data-search="${escapeHtml(searchText(s))}" data-lang="${escapeHtml(s.language)}">
@@ -64,7 +66,7 @@ const LANGUAGE_NAMES = {
   portuguese: 'portugués portugues português'
 };
 let langFilter = '';
-const LANGUAGE_LABELS = { english: 'Inglés', spanish: 'Español', portuguese: 'Portugués' };
+const LANGUAGE_LABELS = { english: 'English', spanish: 'Español', portuguese: 'Português' };
 
 function languageLabel(language) {
   if (!language) return '';
@@ -115,10 +117,13 @@ function applyFilters() {
 function goToPage(p) {
   page = Math.max(0, p);
   applyFilters();
+  window.scrollTo(0, 0);
 }
 
 $('prev-page').addEventListener('click', () => goToPage(page - 1));
 $('next-page').addEventListener('click', () => goToPage(page + 1));
+// Keep focus off the pager buttons so the browser never scrolls to them.
+document.querySelector('.pager').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
 $('page-numbers').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-page]');
   if (btn) goToPage(Number(btn.dataset.page));
@@ -142,6 +147,7 @@ async function openSong(s) {
   stopSong();
   song = s;
   $('home').classList.add('hidden');
+  document.body.classList.remove('on-home');
   $('result').classList.add('hidden');
   $('play').classList.remove('hidden');
   $('song-title').innerHTML = `${escapeHtml(s.title)}<small>${escapeHtml(s.artist)}</small>`;
