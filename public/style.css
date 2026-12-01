@@ -165,18 +165,27 @@ body.on-home { height: 100vh; overflow: hidden; }
 
 /* Light theme */
 :root[data-theme="light"] {
-  --fg-rgb: 17, 17, 17;
+  --fg-rgb: 24, 24, 27;
   --panel-a: #ffffff;
-  --panel-b: #fafaf8;
-  --shadow: rgba(0, 0, 0, .08);
-  --bg: #f1f1ee;
-  --bg-2: #e6e6e2;
-  --text: #111111;
-  --accent: #111111;
+  --panel-b: #ffffff;
+  --shadow: rgba(24, 24, 27, .06);
+  --bg: #f4f4f5;
+  --bg-2: #e4e4e7;
+  --text: #18181b;
+  --dim: #71717a;
+  --hidden: #c4c4cc;
+  --line: #e4e4e7;
+  --accent: #18181b;
   --ok: #16a34a;
   --error: #dc2626;
 }
-:root[data-theme="light"] .overlay { background: rgba(0, 0, 0, .35); }
+:root[data-theme="light"] .overlay { background: rgba(24, 24, 27, .35); }
+:root[data-theme="light"] .panel { box-shadow: 0 1px 2px var(--shadow), 0 12px 32px var(--shadow); }
+:root[data-theme="light"] .song-row:hover { background: #f4f4f5; border-color: transparent; }
+:root[data-theme="light"] .song-row .t { color: #09090b; }
+:root[data-theme="light"] .search { background: #fafafa; }
+:root[data-theme="light"] .flag { opacity: .7; }
+:root[data-theme="light"] .flag.active { opacity: 1; }
 
 .filters { justify-content: flex-start; }
 .filters-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
