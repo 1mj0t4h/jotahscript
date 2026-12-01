@@ -626,6 +626,9 @@ function act(name) {
   btn.flashTimer = setTimeout(() => btn.classList.remove('flash'), 250);
 }
 
+$('add-song').addEventListener('click', () => $('add-dialog').showModal());
+$('add-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
 $('theme-toggle').addEventListener('click', (e) => {
   const light = document.documentElement.dataset.theme !== 'light';
   if (light) document.documentElement.dataset.theme = 'light';

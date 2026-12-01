@@ -196,6 +196,23 @@ body.on-home { height: 100vh; overflow: hidden; }
 
 .ctl.unavailable, .ctl.unavailable:hover { color: var(--dim); opacity: .4; cursor: not-allowed; background: rgba(var(--fg-rgb), .03); }
 
-.site-footer { flex: none; margin-top: 10px; text-align: center; color: var(--dim); font-size: 11px; line-height: 1.5; }
+.site-footer { flex: none; margin-top: 8px; text-align: center; color: var(--dim); font-size: 9.5px; line-height: 1.4; }
 .site-footer a { text-decoration: underline; text-underline-offset: 2px; }
 .site-footer a:hover { color: var(--text); }
+
+.add-song { flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: rgba(var(--fg-rgb), .04); color: var(--text); font-size: 16px; font-weight: 500; line-height: 1; }
+.add-song:hover { background: rgba(var(--fg-rgb), .1); }
+.add-dialog { width: min(480px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-a); color: var(--text); box-shadow: 0 20px 60px var(--shadow); }
+.add-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.add-dialog form { position: relative; padding: 24px 26px; }
+.add-dialog h2 { margin: 0 0 16px; font-size: 18px; }
+.add-dialog h3 { margin: 0 0 6px; font-size: 14px; }
+.add-dialog section + section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.add-dialog p { margin: 0 0 8px; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.add-dialog p.note { font-size: 12px; }
+.dialog-btn { display: inline-block; margin-top: 4px; padding: 8px 14px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; }
+.dialog-socials { display: flex; flex-wrap: wrap; gap: 8px; }
+.dialog-socials a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; color: var(--dim); }
+.dialog-socials a:hover { color: var(--text); }
+.dialog-close { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; padding: 0; border-radius: 8px; background: transparent; color: var(--dim); font-size: 20px; line-height: 1; }
+.dialog-close:hover { color: var(--text); background: rgba(var(--fg-rgb), .06); }

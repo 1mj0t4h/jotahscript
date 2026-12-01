@@ -24,6 +24,7 @@
     <section class="panel" id="panel">
     <div class="filters home-only">
       <div class="filters-left">
+      <button id="add-song" class="add-song" title="Agregar una canción" aria-label="Agregar una canción" aria-haspopup="dialog">+</button>
       <input id="search" class="search" type="search" placeholder="Buscar canción, artista o idioma…" autocomplete="off" spellcheck="false">
       <div class="flags" role="group" aria-label="Filtrar por idioma">
         <button class="flag" data-lang="English" title="English" aria-label="English" aria-pressed="false">
@@ -96,6 +97,29 @@
     </footer>
   </main>
 
+
+  <dialog id="add-dialog" class="add-dialog" aria-labelledby="add-title">
+    <form method="dialog">
+      <h2 id="add-title">Agregar una canción</h2>
+      <section>
+        <h3>¿Quieres sugerir una canción?</h3>
+        <p>Proponla abriendo un <em>issue</em> en el repositorio de GitHub con el nombre, el artista y, si puedes, el link de YouTube del audio oficial.</p>
+        <p class="note">Si la canción tiene derechos de autor, existe la posibilidad de que su titular pida retirarla, y en ese caso se quitará del proyecto.</p>
+        <a class="dialog-btn" href="https://github.com/1mj0t4h/jotahscript/issues/new?title=Nueva+canci%C3%B3n%3A+&amp;labels=nueva+canci%C3%B3n&amp;body=%2A%2ACanci%C3%B3n%3A%2A%2A+%0A%2A%2AArtista%3A%2A%2A+%0A%2A%2AIdioma%3A%2A%2A+English+%2F+Espa%C3%B1ol+%2F+Portugu%C3%AAs%0A%2A%2ALink+de+YouTube+%28audio+oficial+del+artista+o+sello%2C+si+existe%29%3A%2A%2A+%0A%0A-+%5B+%5D+Entiendo+que%2C+si+la+canci%C3%B3n+tiene+derechos+de+autor%2C+su+titular+puede+pedir+que+se+retire.%0A" target="_blank" rel="noopener">Sugerir en GitHub</a>
+      </section>
+      <section>
+        <h3>¿Quieres subir tu propia canción?</h3>
+        <p>Escríbenos por redes sociales para ponernos en contacto. Al enviarla, aceptas que tu canción se use en jotahscript sin fines de lucro y solo con fines educativos.</p>
+        <nav class="dialog-socials">
+          <a href="https://x.com/1mj0t4h" target="_blank" rel="noopener">X</a>
+          <a href="https://www.instagram.com/1mj0t4h/" target="_blank" rel="noopener">Instagram</a>
+          <a href="https://www.tiktok.com/@1mj0t4h" target="_blank" rel="noopener">TikTok</a>
+          <a href="https://www.linkedin.com/in/1mj0t4h/" target="_blank" rel="noopener">LinkedIn</a>
+        </nav>
+      </section>
+      <button class="dialog-close" value="close" aria-label="Cerrar">×</button>
+    </form>
+  </dialog>
 
   <div id="result" class="overlay hidden">
     <div class="card">
