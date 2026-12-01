@@ -18,6 +18,8 @@ a { color: inherit; text-decoration: none; }
 
 .top { position: fixed; top: 0; left: 0; padding: 14px 20px; z-index: 5; }
 .logo { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: .3px; }
+.logo-next { position: relative; color: var(--dim); }
+.logo-caret { position: absolute; left: -1px; top: -1px; width: 9px; height: calc(100% + 2px); background: rgba(255, 255, 255, .3); border-radius: 2px; animation: blink 1s step-end infinite; }
 
 .view { max-width: 1100px; margin: 0 auto; padding: 72px 48px 48px; }
 
@@ -89,8 +91,8 @@ button.ghost { background: transparent; color: var(--text); border: 1px solid va
 }
 
 .socials { position: fixed; top: 12px; right: 20px; display: flex; gap: 14px; z-index: 5; }
-.socials a { display: flex; color: var(--dim); transition: color .15s, transform .15s; }
-.socials a:hover { color: var(--text); transform: translateY(-1px); }
+.socials a { display: flex; color: var(--dim); transition: color .15s; }
+.socials a:hover { color: var(--text); }
 .socials svg { width: 18px; height: 18px; fill: currentColor; }
 .socials svg.outline { fill: none; stroke: currentColor; stroke-width: 2; }
 .socials svg.outline .dot { fill: currentColor; stroke: none; }
@@ -100,8 +102,7 @@ button.ghost { background: transparent; color: var(--text); border: 1px solid va
 .search::placeholder { color: var(--dim); }
 .search:focus { border-color: var(--text); }
 .flags { display: flex; gap: 10px; }
-.flag { padding: 0; background: none; border: 0; border-radius: 4px; opacity: .7; transition: opacity .15s, transform .15s; line-height: 0; }
-.flag:hover { transform: translateY(-1px); }
+.flag { padding: 0; background: none; border: 0; border-radius: 4px; opacity: .5; transition: opacity .15s; line-height: 0; }
 .flag.active { opacity: 1; }
 .flag svg { width: 33px; height: 22px; border-radius: 4px; display: block; }
 .empty { color: var(--dim); text-align: center; margin-top: 40px; }
