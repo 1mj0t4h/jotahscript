@@ -132,8 +132,8 @@ body.on-home { height: 100vh; overflow: hidden; }
 .home-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 4px; margin-bottom: 16px; min-height: 24px; }
 .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(180deg, var(--panel-a), var(--panel-b)); box-shadow: 0 20px 60px var(--shadow), inset 0 1px 0 rgba(var(--fg-rgb), .04); overflow: hidden; }
 .list-area { flex: 1; min-height: 0; overflow: hidden; padding: 10px 12px; }
-.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
-.page-info { color: var(--dim); font-size: 13px; }
+.pager { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 20px 8px; border-top: 1px solid var(--line); }
+.page-info { color: var(--dim); font-size: 11px; letter-spacing: 0.02em; }
 .page-buttons, .page-numbers { display: flex; align-items: center; gap: 6px; }
 .page-btn { min-width: 32px; height: 32px; padding: 0 10px; border-radius: 8px; background: transparent; color: var(--dim); border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 .page-btn:hover:not(:disabled) { color: var(--text); border-color: rgba(var(--fg-rgb), .3); }
@@ -152,7 +152,6 @@ body.on-home { height: 100vh; overflow: hidden; }
   #home { padding-top: 16px; padding-bottom: 16px; }
   .filters { padding: 14px; }
   .pager { padding: 10px 14px; }
-  .page-info { display: none; }
   .song-row .lang span { display: none; }
 }
 

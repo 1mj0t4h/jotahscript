@@ -107,8 +107,8 @@ function applyFilters() {
   $('page-info').textContent = matches.length
     ? `${first + 1}–${Math.min(first + perPage, matches.length)} de ${matches.length} canciones`
     : '';
-  $('prev-page').disabled = page === 0;
-  $('next-page').disabled = page >= pages - 1;
+  $('first-page').disabled = $('prev-page').disabled = page === 0;
+  $('last-page').disabled = $('next-page').disabled = page >= pages - 1;
   $('page-numbers').innerHTML = Array.from({ length: pages }, (_, i) =>
     `<button class="page-btn${i === page ? ' active' : ''}" data-page="${i}">${i + 1}</button>`).join('');
 }
@@ -121,6 +121,8 @@ function goToPage(p) {
 
 $('prev-page').addEventListener('click', () => goToPage(page - 1));
 $('next-page').addEventListener('click', () => goToPage(page + 1));
+$('first-page').addEventListener('click', () => goToPage(0));
+$('last-page').addEventListener('click', () => goToPage(Infinity));
 // Keep focus off the pager buttons so the browser never scrolls to them.
 document.querySelector('.pager').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
 $('page-numbers').addEventListener('click', (e) => {
