@@ -159,6 +159,8 @@
           <p id="editor-intro"></p>
         </header>
         <div id="edit-preview" class="edit-preview" aria-hidden="true"></div>
+        <div class="edit-grid">
+        <section class="edit-col">
         <label class="field"><span data-i18n="edit.name">Name</span>
           <input id="edit-name" class="search" maxlength="40" autocomplete="nickname" required>
         </label>
@@ -172,10 +174,14 @@
         <div class="field"><span data-i18n="edit.banner">Banner</span>
           <div id="edit-banners" class="banner-picks" role="group" data-i18n-attr="aria-label:edit.banner"></div>
         </div>
+        </section>
+        <section class="edit-col">
         <div class="field"><span data-i18n="edit.socials">Social media</span>
           <div id="edit-socials" class="social-inputs"></div>
         </div>
-        <p class="edit-private" data-i18n="edit.private">Your email stays private: only you can see it. Everyone else sees your name and @username.</p>
+        <p class="edit-private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span data-i18n="edit.private">Your email stays private: only you can see it. Everyone else sees your name and @username.</span></p>
+        </section>
+        </div>
         <p id="edit-msg" class="login-msg error hidden" role="alert"></p>
         <div class="edit-actions">
           <button id="edit-cancel" type="button" class="ghost" data-i18n="edit.cancel">Cancel</button>
