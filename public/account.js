@@ -137,7 +137,9 @@ async function showProfile() {
   const p = profile || {};
   const name = publicName();
   $('profile-avatar').innerHTML = avatarHtml(p, user.uid);
-  $('profile-banner').innerHTML = bannerSvg(p.banner || 'doodle', colorOf(p, user.uid), user.uid);
+  const banner = bannerSvg(p.banner || 'doodle', colorOf(p, user.uid), user.uid);
+  $('profile-banner').innerHTML = banner;
+  $('profile-backdrop').innerHTML = bannerSvg(p.banner || 'doodle', colorOf(p, user.uid), `${user.uid}:bg`, 640);
   $('profile-name').textContent = name;
   $('profile-username').textContent = p.username ? `@${p.username}` : '';
   $('profile-email').textContent = user.email || '';

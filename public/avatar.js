@@ -68,24 +68,23 @@ const DOODLES = [
   '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'
 ];
 
-/** The banner behind the avatar, 520×120. */
-export function bannerSvg(banner, color, seed) {
+/** The banner behind the avatar, 520 wide and 120 tall (or taller, to fill the profile's background). */
+export function bannerSvg(banner, color, seed, H = 120) {
   const base = COLORS[color] || COLORS.orange;
   const rnd = random(`${seed}:${banner}`);
   const W = 520;
-  const H = 120;
   let body = '';
   if (banner === 'waves') {
     body = `<rect width="${W}" height="${H}" fill="${base}"/><rect width="${W}" height="${H}" fill="#000" opacity=".35"/>`;
     for (let i = 0; i < 5; i++) {
-      const y = 30 + i * 20;
+      const y = H * 0.25 + i * H * 0.16;
       const a = 8 + rnd() * 10;
       body += `<path d="M0 ${y} C 90 ${y - a}, 170 ${y + a}, 260 ${y} S 430 ${y - a}, ${W} ${y} V ${H} H 0 Z" fill="#fff" opacity="${0.05 + i * 0.025}"/>`;
     }
   } else if (banner === 'confetti') {
     body = `<rect width="${W}" height="${H}" fill="#141414"/>`;
     const colors = Object.values(COLORS);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < Math.round(70 * H / 120); i++) {
       const x = rnd() * W;
       const y = rnd() * H;
       const c = i % 3 === 0 ? base : colors[Math.floor(rnd() * colors.length)];
@@ -96,7 +95,7 @@ export function bannerSvg(banner, color, seed) {
   } else if (banner === 'night') {
     const gid = `sky${hash(seed + color)}`;
     body = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1026"/><stop offset="1" stop-color="${base}" stop-opacity=".55"/></linearGradient></defs><rect width="${W}" height="${H}" fill="#0b1026"/><rect width="${W}" height="${H}" fill="url(#${gid})"/>`;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < Math.round(60 * H / 120); i++) {
       body += `<circle cx="${(rnd() * W).toFixed(1)}" cy="${(rnd() * H * 0.85).toFixed(1)}" r="${(0.5 + rnd() * 1.3).toFixed(1)}" fill="#fff" opacity="${(0.4 + rnd() * 0.6).toFixed(2)}"/>`;
     }
     body += `<circle cx="440" cy="36" r="16" fill="#fff8dc"/><circle cx="447" cy="31" r="15" fill="#0f1530"/>`;
