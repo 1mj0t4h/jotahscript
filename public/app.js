@@ -60,10 +60,11 @@ async function showHome() {
   applyFilters();
 }
 
+// Every name a language goes by in English, Spanish and Portuguese, so any of them finds it in the search box.
 const LANGUAGE_NAMES = {
-  english: 'inglés ingles',
-  spanish: 'español espanol castellano',
-  portuguese: 'portugués portugues português'
+  english: 'english inglés inglês',
+  spanish: 'spanish español espanhol castellano castelhano',
+  portuguese: 'portuguese portugués português brasileño brasileiro'
 };
 const LANGUAGE_LABELS = { english: 'English', spanish: 'Español', portuguese: 'Português' };
 
