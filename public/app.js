@@ -80,18 +80,52 @@ function searchText(s) {
   return normalize([s.title, s.artist, s.language, LANGUAGE_NAMES[s.language.toLowerCase()] || ''].join(' '));
 }
 
-function applyFilters() {
-  const terms = normalize($('search').value).split(/\s+/).filter(Boolean);
-  let visible = 0;
-  for (const card of $('song-list').children) {
-    const show = (!langFilter || card.dataset.lang === langFilter) && terms.every((t) => card.dataset.search.includes(t));
-    card.classList.toggle('hidden', !show);
-    if (show) visible++;
-  }
-  $('no-results').classList.toggle('hidden', visible > 0 || !$('song-list').children.length);
+let page = 0;
+
+function rowsPerPage() {
+  const row = $('song-list').querySelector('.song-row:not(.hidden)') || $('song-list').firstElementChild;
+  const rowHeight = row ? row.getBoundingClientRect().height + 4 : 68;
+  return Math.max(1, Math.floor($('song-list').parentElement.clientHeight / rowHeight));
 }
 
-$('search').addEventListener('input', applyFilters);
+function applyFilters() {
+  const terms = normalize($('search').value).split(/\s+/).filter(Boolean);
+  const rows = [...$('song-list').children];
+  const matches = rows.filter((row) => (!langFilter || row.dataset.lang === langFilter) && terms.every((t) => row.dataset.search.includes(t)));
+  // Measure with one row visible so the row height is known.
+  rows.forEach((row) => row.classList.add('hidden'));
+  if (matches[0]) matches[0].classList.remove('hidden');
+  const perPage = rowsPerPage();
+  const pages = Math.max(1, Math.ceil(matches.length / perPage));
+  page = Math.min(page, pages - 1);
+  const first = page * perPage;
+  matches.slice(first, first + perPage).forEach((row) => row.classList.remove('hidden'));
+  if (matches[0] && (first > 0)) matches[0].classList.add('hidden');
+
+  $('no-results').classList.toggle('hidden', matches.length > 0 || !rows.length);
+  $('page-info').textContent = matches.length
+    ? `${first + 1}–${Math.min(first + perPage, matches.length)} de ${matches.length} canciones`
+    : '';
+  $('prev-page').disabled = page === 0;
+  $('next-page').disabled = page >= pages - 1;
+  $('page-numbers').innerHTML = Array.from({ length: pages }, (_, i) =>
+    `<button class="page-btn${i === page ? ' active' : ''}" data-page="${i}">${i + 1}</button>`).join('');
+}
+
+function goToPage(p) {
+  page = Math.max(0, p);
+  applyFilters();
+}
+
+$('prev-page').addEventListener('click', () => goToPage(page - 1));
+$('next-page').addEventListener('click', () => goToPage(page + 1));
+$('page-numbers').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-page]');
+  if (btn) goToPage(Number(btn.dataset.page));
+});
+window.addEventListener('resize', () => { if (!$('home').classList.contains('hidden')) applyFilters(); });
+
+$('search').addEventListener('input', () => goToPage(0));
 for (const flag of document.querySelectorAll('.flag')) {
   flag.addEventListener('click', () => {
     langFilter = langFilter === flag.dataset.lang ? '' : flag.dataset.lang;
@@ -100,7 +134,7 @@ for (const flag of document.querySelectorAll('.flag')) {
       f.classList.toggle('active', on);
       f.setAttribute('aria-pressed', on);
     }
-    applyFilters();
+    goToPage(0);
   });
 }
 
