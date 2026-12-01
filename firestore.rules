@@ -8,9 +8,24 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
       allow read: if true;
-      allow create: if isOwner(uid) && validShape() && isFresh();
-      allow update: if isOwner(uid) && validShape() && (profileOnly() || oneMoreSong());
+      allow create: if isOwner(uid) && validShape() && isFresh() && ownsUsername(uid);
+      allow update: if isOwner(uid) && validShape()
+        && d().joined == p().get('joined', request.time)
+        && (d().username == p().get('username', '') || ownsUsername(uid))
+        && (profileOnly() || oneMoreSong());
       allow delete: if isOwner(uid);
+    }
+
+    // Unique usernames: usernames/{name} = { uid }. Claimed and released in the same batch
+    // that changes users/{uid}.username, so two players can never share one.
+    match /usernames/{name} {
+      allow read: if true;
+      allow create: if request.auth != null && name.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == name;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != name;
     }
 
     // Weekly board: weeks/{week}/players/{uid}, the best score of each song this week.
@@ -35,10 +50,12 @@ service cloud.firestore {
     }
 
     function validWeek() {
-      let keys = ['name', 'photo', 'scores', 'lastSong', 'best', 'bestSong', 'updatedAt'];
+      let keys = ['name', 'username', 'photo', 'scores', 'lastSong', 'best', 'bestSong', 'updatedAt'];
       return w().keys().hasAll(keys) && w().keys().hasOnly(keys)
         && w().name is string && w().name.size() > 0 && w().name.size() <= 40
         && w().photo is string && w().photo.size() <= 500
+        && w().name == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && w().username == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
         && w().scores is map && w().scores.size() <= 200
         && w().lastSong is string && w().lastSong.size() > 0 && w().lastSong.size() <= 120
         && w().scores[w().lastSong] is int && w().scores[w().lastSong] >= 0 && w().scores[w().lastSong] <= 1000
@@ -54,9 +71,11 @@ service cloud.firestore {
     function p() { return resource.data; }
 
     function validShape() {
-      let keys = ['name', 'photo', 'streak', 'bestStreak', 'lastDay', 'songsCompleted', 'bestScore', 'bestSong', 'updatedAt'];
+      let keys = ['name', 'username', 'joined', 'photo', 'streak', 'bestStreak', 'lastDay', 'songsCompleted', 'bestScore', 'bestSong', 'updatedAt'];
       return d().keys().hasAll(keys) && d().keys().hasOnly(keys)
         && d().name is string && d().name.size() > 0 && d().name.size() <= 40
+        && d().username is string && d().username.matches('^[a-z0-9_]{3,20}$')
+        && d().joined is timestamp
         && d().photo is string && d().photo.size() <= 500
         && d().bestSong is string && d().bestSong.size() <= 120
         && d().streak is int && d().bestStreak is int && d().lastDay is int
@@ -67,11 +86,15 @@ service cloud.firestore {
     function isFresh() {
       return d().streak == 0 && d().bestStreak == 0 && d().lastDay == 0
         && d().songsCompleted == 0 && d().bestScore == 0 && d().bestSong == ''
-        && d().updatedAt == request.time;
+        && d().updatedAt == request.time && d().joined == request.time;
+    }
+
+    function ownsUsername(uid) {
+      return getAfter(/databases/$(database)/documents/usernames/$(d().username)).data.uid == uid;
     }
 
     function profileOnly() {
-      return d().diff(p()).affectedKeys().hasOnly(['name', 'photo']);
+      return d().diff(p()).affectedKeys().hasOnly(['name', 'username', 'photo', 'joined']);
     }
 
     function oneMoreSong() {

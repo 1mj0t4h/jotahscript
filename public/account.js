@@ -1,5 +1,5 @@
 // Login (Google or a magic link sent by email), player stats and the public ranking, on Firebase.
-import { t, applyI18n } from './i18n.js';
+import { t, applyI18n, uiLang } from './i18n.js';
 import { firebaseConfig } from './firebase-config.js';
 import { loadLibrary } from './library.js';
 
@@ -13,6 +13,7 @@ let fb = null;       // { auth, db, ...sdk functions } once loaded
 let user = null;     // Firebase user
 let profile = null;  // users/{uid} document data
 let board = 'streak';
+let weekBest = 0;
 
 const ready = firebaseConfig ? load().catch((err) => { console.warn('Firebase did not load', err); return null; }) : Promise.resolve(null);
 
@@ -24,7 +25,7 @@ async function load() {
   ]);
   const firebase = app.initializeApp(firebaseConfig);
   fb = { ...authSdk, ...store, auth: authSdk.getAuth(firebase), db: store.getFirestore(firebase) };
-  fb.auth.useDeviceLanguage();
+  fb.auth.languageCode = uiLang();
   authSdk.onAuthStateChanged(fb.auth, onUser);
   finishEmailLink();
   return fb;
@@ -32,28 +33,47 @@ async function load() {
 
 // ---------- Login ----------
 
-function displayName(u) {
-  return (u.displayName || (u.email || '').split('@')[0] || 'Player').slice(0, 40);
+const USERNAME = /^[a-z0-9_]{3,20}$/;
+const ICONS = {
+  streak: '<svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 5 5.8 5 11a5 5 0 0 1-10 0c0-2.4 1-4 2.5-5.5.2 1.6 1 2.6 2 3C11 7.5 11.2 4.5 12 2z"/></svg>',
+  songs: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+  week: '<svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  best: '<svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>'
+};
+
+// Public name: only what the player chose. The email is never stored in the database.
+function publicName() {
+  return profile?.name || user?.displayName || '';
+}
+
+function avatarHtml(photo, name) {
+  return photo
+    ? `<img src="${escapeHtml(photo)}" alt="" referrerpolicy="no-referrer" loading="lazy">`
+    : `<span class="avatar-letter" style="--hue:${hue(name)}">${escapeHtml((name || '?')[0].toUpperCase())}</span>`;
+}
+
+function hue(text = '') {
+  let h = 0;
+  for (const c of text) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return h;
 }
 
 async function onUser(u) {
   user = u;
   profile = null;
+  weekBest = 0;
   renderAccountButton();
   if (!u) return;
   try {
-    const ref = fb.doc(fb.db, 'users', u.uid);
-    const snap = await fb.getDoc(ref);
-    const name = displayName(u);
-    const photo = (u.photoURL || '').slice(0, 500);
-    if (!snap.exists()) {
-      profile = { name, photo, streak: 0, bestStreak: 0, lastDay: 0, songsCompleted: 0, bestScore: 0, bestSong: '' };
-      await fb.setDoc(ref, { ...profile, updatedAt: fb.serverTimestamp() });
-    } else {
-      profile = snap.data();
-      if (profile.name !== name || profile.photo !== photo) {
-        await fb.updateDoc(ref, { name, photo });
-        Object.assign(profile, { name, photo });
+    const snap = await fb.getDoc(fb.doc(fb.db, 'users', u.uid));
+    profile = snap.exists() ? snap.data() : null;
+    // A new player (or one from before usernames existed) picks a name and @username first.
+    if (!profile?.username) showEditor(true);
+    else {
+      const photo = (u.photoURL || '').slice(0, 500);
+      if (profile.photo !== photo) {
+        await fb.updateDoc(fb.doc(fb.db, 'users', u.uid), { photo });
+        profile.photo = photo;
       }
     }
   } catch (err) {
@@ -70,43 +90,112 @@ function renderAccountButton() {
     btn.title = t('login.label');
     return;
   }
-  const name = profile?.name || displayName(user);
-  const photo = user.photoURL;
+  const name = publicName() || t('profile.you');
   btn.classList.add('signed-in');
-  btn.innerHTML = `${photo ? `<img src="${escapeHtml(photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="avatar-letter">${escapeHtml(name[0].toUpperCase())}</span>`}<span>${escapeHtml(name)}</span>`;
+  btn.innerHTML = `${avatarHtml(user.photoURL, name)}<span>${escapeHtml(name)}</span>`;
   btn.title = name;
 }
 
 function openAccount() {
   if (!firebaseConfig) { showLogin(t('login.notReady'), true); return; }
-  if (user) showProfile();
-  else showLogin();
+  if (!user) showLogin();
+  else if (!profile?.username) showEditor(true);
+  else showProfile();
+}
+
+function showView(id) {
+  for (const v of ['login-view', 'editor-view', 'profile-view']) $(v).classList.toggle('hidden', v !== id);
+  if (!$('login-dialog').open) $('login-dialog').showModal();
 }
 
 function showLogin(message = '', error = false) {
-  const dlg = $('login-dialog');
   $('login-form').classList.toggle('hidden', !firebaseConfig);
   $('login-google').classList.toggle('hidden', !firebaseConfig);
   $('login-or').classList.toggle('hidden', !firebaseConfig);
-  $('profile-view').classList.add('hidden');
-  $('login-view').classList.remove('hidden');
   setLoginMsg(message, error);
-  if (!dlg.open) dlg.showModal();
+  showView('login-view');
 }
 
-function showProfile() {
-  $('login-view').classList.add('hidden');
-  $('profile-view').classList.remove('hidden');
+async function showProfile() {
   const p = profile || {};
-  const name = p.name || displayName(user);
-  $('profile-avatar').innerHTML = user.photoURL ? `<img src="${escapeHtml(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : escapeHtml(name[0].toUpperCase());
+  const name = publicName();
+  $('profile-avatar').innerHTML = avatarHtml(user.photoURL, name);
   $('profile-name').textContent = name;
+  $('profile-username').textContent = p.username ? `@${p.username}` : '';
   $('profile-email').textContent = user.email || '';
-  $('profile-streak').textContent = currentStreak(p);
-  $('profile-best-streak').textContent = p.bestStreak || 0;
-  $('profile-songs').textContent = p.songsCompleted || 0;
-  $('profile-score').textContent = p.bestScore || 0;
-  if (!$('login-dialog').open) $('login-dialog').showModal();
+  const joined = p.joined?.toDate?.();
+  $('profile-joined').textContent = joined ? t('profile.joined', { date: joined.toLocaleDateString(document.documentElement.lang, { month: 'long', year: 'numeric' }) }) : '';
+  const streak = currentStreak(p);
+  $('profile-stats').innerHTML = [
+    { icon: 'streak', value: streak, label: t('profile.streak'), extra: t('profile.bestStreakShort', { n: p.bestStreak || 0 }) },
+    { icon: 'songs', value: p.songsCompleted || 0, label: t('profile.songs') },
+    { icon: 'week', value: weekBest, label: t('profile.week') },
+    { icon: 'best', value: p.bestScore || 0, label: t('profile.score') }
+  ].map((c) => `<div class="stat-card stat-${c.icon}${c.icon === 'streak' && !streak ? ' off' : ''}"><span class="stat-icon">${ICONS[c.icon]}</span><span class="stat-text"><b>${c.value}</b><span>${escapeHtml(c.label)}</span>${c.extra ? `<small>${escapeHtml(c.extra)}</small>` : ''}</span></div>`).join('');
+  showView('profile-view');
+  // This week's best score, read after the dialog is open.
+  try {
+    const snap = await fb.getDoc(fb.doc(fb.db, 'weeks', String(weekNumber()), 'players', user.uid));
+    const best = snap.exists() ? snap.data().best || 0 : 0;
+    if (best !== weekBest) { weekBest = best; if (!$('profile-view').classList.contains('hidden')) showProfile(); }
+  } catch {}
+}
+
+function showEditor(first = false) {
+  $('editor-title').textContent = t(first ? 'edit.titleNew' : 'edit.title');
+  $('editor-intro').textContent = t(first ? 'edit.introNew' : 'edit.intro');
+  $('edit-cancel').classList.toggle('hidden', first);
+  $('edit-name').value = profile?.name && profile?.username ? profile.name : (user?.displayName || '').slice(0, 40);
+  $('edit-username').value = profile?.username || '';
+  setEditMsg('');
+  showView('editor-view');
+  $('edit-name').focus();
+}
+
+function setEditMsg(text) {
+  const el = $('edit-msg');
+  el.textContent = text;
+  el.classList.toggle('hidden', !text);
+}
+
+async function saveProfile(e) {
+  e.preventDefault();
+  const sdk = await ready;
+  if (!sdk || !user) return;
+  const name = $('edit-name').value.trim().replace(/\s+/g, ' ').slice(0, 40);
+  const username = $('edit-username').value.trim().replace(/^@/, '').toLowerCase();
+  if (!name) return setEditMsg(t('edit.nameRequired'));
+  if (!USERNAME.test(username)) return setEditMsg(t('edit.usernameRule'));
+  const save = $('edit-save');
+  save.disabled = true;
+  try {
+    const old = profile?.username || '';
+    if (username !== old) {
+      const taken = await sdk.getDoc(sdk.doc(sdk.db, 'usernames', username));
+      if (taken.exists() && taken.data().uid !== user.uid) { setEditMsg(t('edit.taken')); return; }
+    }
+    const ref = sdk.doc(sdk.db, 'users', user.uid);
+    const photo = (user.photoURL || '').slice(0, 500);
+    const batch = sdk.writeBatch(sdk.db);
+    if (!profile) {
+      batch.set(ref, { name, username, photo, streak: 0, bestStreak: 0, lastDay: 0, songsCompleted: 0, bestScore: 0, bestSong: '', joined: sdk.serverTimestamp(), updatedAt: sdk.serverTimestamp() });
+    } else {
+      batch.update(ref, { name, username, photo, ...(profile.joined ? {} : { joined: sdk.serverTimestamp() }) });
+    }
+    if (username !== old) {
+      batch.set(sdk.doc(sdk.db, 'usernames', username), { uid: user.uid });
+      if (old) batch.delete(sdk.doc(sdk.db, 'usernames', old));
+    }
+    await batch.commit();
+    profile = (await sdk.getDoc(ref)).data();
+    renderAccountButton();
+    showProfile();
+  } catch (err) {
+    setEditMsg(t('edit.error'));
+    console.warn(err);
+  } finally {
+    save.disabled = false;
+  }
 }
 
 function setLoginMsg(text, error = false) {
@@ -209,6 +298,7 @@ export function songScore({ correctLetters, totalLetters, lyricsSeconds, elapsed
 export async function recordSong({ songId, score }) {
   const sdk = await ready;
   if (!sdk || !user) return 'guest';
+  if (!profile?.username) return 'setup';
   const ref = sdk.doc(sdk.db, 'users', user.uid);
   const weekRef = sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'players', user.uid);
   const song = String(songId).slice(0, 120);
@@ -216,8 +306,8 @@ export async function recordSong({ songId, score }) {
     const next = await sdk.runTransaction(sdk.db, async (tx) => {
       const snap = await tx.get(ref);
       const weekSnap = await tx.get(weekRef);
-      if (!snap.exists()) throw new Error('No profile');
-      const p = snap.data();
+      const p = snap.exists() ? snap.data() : null;
+      if (!p?.username) throw new Error('No profile');
       // This week's board: the best score of each song, reset every Monday (UTC).
       const w = weekSnap.exists() ? weekSnap.data() : null;
       const old = w?.scores?.[song] ?? -1;
@@ -225,6 +315,7 @@ export async function recordSong({ songId, score }) {
         const best = Math.max(w?.best ?? 0, score);
         tx.set(weekRef, {
           name: p.name,
+          username: p.username,
           photo: p.photo,
           scores: { ...(w?.scores || {}), [song]: score },
           lastSong: song,
@@ -253,6 +344,7 @@ export async function recordSong({ songId, score }) {
       return data;
     });
     profile = next;
+    weekBest = Math.max(weekBest, score);
     return 'saved';
   } catch (err) {
     console.warn('Could not save the song result', err);
@@ -317,14 +409,14 @@ document.querySelectorAll('.rank-tab').forEach((b) => b.setAttribute('aria-selec
     }
     const key = weekly ? `week:${$('week-song').value}` : name;
     showBoard.key = key;
-    const rows = (await sdk.getDocs(q)).docs;
+    const rows = (await sdk.getDocs(q)).docs.filter((d) => d.data().username);
     if (showBoard.key !== key || board !== name) return;
     if (!rows.length) { list.innerHTML = `<li class="rank-empty">${t(weekly ? 'rank.emptyWeek' : 'rank.empty')}</li>`; return; }
     list.innerHTML = rows.map((docSnap, i) => {
       const p = docSnap.data();
       const me = user && docSnap.id === user.uid;
-      const avatar = p.photo ? `<img src="${escapeHtml(p.photo)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="avatar-letter">${escapeHtml((p.name || '?')[0].toUpperCase())}</span>`;
-      return `<li class="rank-row${me ? ' me' : ''}"><span class="rank-n">${i + 1}</span>${avatar}<span class="rank-name">${escapeHtml(p.name || '?')}</span><b class="rank-value">${value(p) ?? 0}</b><span class="rank-unit">${unit}</span></li>`;
+      const avatar = avatarHtml(p.photo, p.name);
+      return `<li class="rank-row${me ? ' me' : ''}"><span class="rank-n">${i + 1}</span>${avatar}<span class="rank-name">${escapeHtml(p.name || '?')}${p.username ? `<small>@${escapeHtml(p.username)}</small>` : ''}</span><b class="rank-value">${value(p) ?? 0}</b><span class="rank-unit">${unit}</span></li>`;
     }).join('');
   } catch (err) {
     list.innerHTML = `<li class="rank-empty">${t('rank.error')}</li>`;
@@ -343,11 +435,17 @@ $('ranking-btn').addEventListener('click', openRanking);
 $('login-google').addEventListener('click', loginWithGoogle);
 $('login-form').addEventListener('submit', sendEmailLink);
 $('logout-btn').addEventListener('click', logout);
+$('editor-view').addEventListener('submit', saveProfile);
+$('edit-btn').addEventListener('click', () => showEditor(false));
+$('edit-cancel').addEventListener('click', showProfile);
+$('edit-username').addEventListener('input', (e) => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20); });
 document.querySelectorAll('.rank-tab').forEach((b) => b.addEventListener('click', () => showBoard(b.dataset.board)));
 document.querySelectorAll('.closable').forEach((dlg) => dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }));
 document.addEventListener('langchange', () => {
+  if (fb) fb.auth.languageCode = uiLang();
   renderAccountButton();
   applyI18n($('login-dialog'));
+  if (user && !$('profile-view').classList.contains('hidden')) showProfile();
   if ($('ranking-dialog').open) showBoard(board);
 });
 renderAccountButton();

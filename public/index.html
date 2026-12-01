@@ -153,18 +153,41 @@
         </form>
         <p id="login-msg" class="login-msg hidden" role="status"></p>
       </div>
-      <div id="profile-view" class="hidden">
-        <div class="profile-head">
+      <form id="editor-view" class="editor-view hidden" novalidate>
+        <header class="dialog-head">
+          <h2 id="editor-title">Create your profile</h2>
+          <p id="editor-intro"></p>
+        </header>
+        <label class="field"><span data-i18n="edit.name">Name</span>
+          <input id="edit-name" class="search" maxlength="40" autocomplete="nickname" required>
+        </label>
+        <label class="field"><span data-i18n="edit.username">Username</span>
+          <span class="at-input"><i>@</i><input id="edit-username" class="search" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" required></span>
+          <small data-i18n="edit.usernameHelp">3–20 characters: letters, numbers and _</small>
+        </label>
+        <p class="edit-private" data-i18n="edit.private">Your email stays private: only you can see it. Everyone else sees your name and @username.</p>
+        <p id="edit-msg" class="login-msg error hidden" role="alert"></p>
+        <div class="edit-actions">
+          <button id="edit-cancel" type="button" class="ghost" data-i18n="edit.cancel">Cancel</button>
+          <button id="edit-save" type="submit" data-i18n="edit.save">Save</button>
+        </div>
+      </form>
+      <div id="profile-view" class="profile-view hidden">
+        <div class="profile-cover">
           <span id="profile-avatar" class="profile-avatar"></span>
-          <div><h2 id="profile-name"></h2><p id="profile-email"></p></div>
         </div>
-        <div class="profile-stats">
-          <div><b id="profile-streak">0</b><span data-i18n="profile.streak">day streak</span></div>
-          <div><b id="profile-best-streak">0</b><span data-i18n="profile.bestStreak">best streak</span></div>
-          <div><b id="profile-songs">0</b><span data-i18n="profile.songs">songs completed</span></div>
-          <div><b id="profile-score">0</b><span data-i18n="profile.score">best score</span></div>
+        <div class="profile-head">
+          <div class="profile-ids">
+            <h2 id="profile-name"></h2>
+            <p id="profile-username" class="profile-username"></p>
+            <p id="profile-joined" class="profile-joined"></p>
+          </div>
+          <button id="edit-btn" class="ghost edit-btn" type="button" data-i18n-attr="title:edit.title;aria-label:edit.title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span data-i18n="edit.short">Edit</span></button>
         </div>
-        <button id="logout-btn" class="ghost" type="button" data-i18n="login.logout">Log out</button>
+        <p class="profile-private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="profile-email"></span><small data-i18n="profile.onlyYou">only you can see this</small></p>
+        <h3 class="profile-section" data-i18n="profile.stats">Statistics</h3>
+        <div id="profile-stats" class="profile-stats"></div>
+        <button id="logout-btn" class="logout-btn" type="button" data-i18n="login.logout">Log out</button>
       </div>
       <form method="dialog"><button class="dialog-close" value="close" aria-label="Close" data-i18n-attr="aria-label:dlg.close">×</button></form>
     </div>
