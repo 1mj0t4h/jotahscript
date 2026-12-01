@@ -20,8 +20,8 @@
         <a href="https://www.youtube.com/@1mj0t4h" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
       </nav>
     </div>
-    <section class="panel">
-    <div class="filters">
+    <section class="panel" id="panel">
+    <div class="filters home-only">
       <input id="search" class="search" type="search" placeholder="Buscar canción, artista o idioma…" autocomplete="off" spellcheck="false">
       <div class="flags" role="group" aria-label="Filtrar por idioma">
         <button class="flag" data-lang="English" title="English" aria-label="English" aria-pressed="false">
@@ -35,11 +35,28 @@
         </button>
       </div>
     </div>
-    <div class="list-area">
+    <div class="song-head play-only">
+      <div class="song-info">
+          <div id="song-title" class="song-title"></div>
+          <div id="status" class="status">Cargando letra…</div>
+        </div>
+      <div class="video">
+          <div id="yt"></div>
+          <div class="video-shield" id="shield" title="Reproducir / pausar"></div>
+        </div>
+    </div>
+    <div class="list-area home-only">
       <div id="song-list" class="songs"></div>
       <p id="no-results" class="empty hidden">No se encontraron canciones.</p>
     </div>
-    <footer class="pager">
+    <div class="stage-body play-only">
+      <div id="heard" class="heard"></div>
+      <div class="typing" id="typing">
+        <div class="lines" id="lines"></div>
+      </div>
+      <div class="progress"><div id="bar"></div></div>
+    </div>
+    <footer class="pager home-only">
       <span id="page-info" class="page-info"></span>
       <div class="page-buttons">
         <button id="prev-page" class="page-btn" aria-label="Página anterior">‹</button>
@@ -47,28 +64,7 @@
         <button id="next-page" class="page-btn" aria-label="Página siguiente">›</button>
       </div>
     </footer>
-    </section>
-  </main>
-
-  <main id="play" class="view hidden">
-    <section class="stage">
-      <div class="stage-top"><a href="#" class="logo" aria-label="jotahscript">jotah<span class="logo-next"><span class="logo-caret"></span>script</span></a></div>
-      <div class="song-bar">
-        <div class="video">
-          <div id="yt"></div>
-          <div class="video-shield" id="shield" title="Reproducir / pausar"></div>
-        </div>
-        <div class="song-info">
-          <div id="song-title" class="song-title"></div>
-          <div id="status" class="status">Cargando letra…</div>
-        </div>
-      </div>
-      <div id="heard" class="heard"></div>
-      <div class="typing" id="typing">
-        <div class="lines" id="lines"></div>
-      </div>
-      <div class="progress"><div id="bar"></div></div>
-      <div class="controls">
+    <div class="controls play-only">
         <button id="ctl-voice" class="ctl voice" title="Audio (ctrl m)" data-action="voice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lbl">Audio</span><kbd>ctrl m</kbd></button>
         <button id="ctl-wait" class="ctl toggle-ctl" title="Wait (ctrl y)" data-action="wait"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 0 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4L2.4 16a2 2 0 0 1 2.8-2.8L6 14"/></svg><span class="lbl">Wait</span><kbd>ctrl y</kbd></button>
         <button id="ctl-restart" class="ctl" title="Reiniciar (ctrl r)" data-action="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16"/><path d="M19 4L9 12l10 8z" class="fill"/></svg><span class="lbl">Reiniciar</span><kbd>ctrl r</kbd></button>
@@ -83,9 +79,10 @@
           <button id="ctl-faster" class="ctl" title="Rápido (+)" data-action="faster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5l7 7-7 7M4 5l7 7-7 7"/></svg><span class="lbl">Rápido</span><kbd>+</kbd></button>
         </div>
         <button id="ctl-home" class="ctl" title="Volver (esc)" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Volver</span><kbd>esc</kbd></button>
-      </div>
+    </div>
     </section>
   </main>
+
 
   <div id="result" class="overlay hidden">
     <div class="card">

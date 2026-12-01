@@ -41,9 +41,8 @@ async function route() {
 
 async function showHome() {
   stopSong();
-  $('play').classList.add('hidden');
+  $('panel').classList.remove('playing');
   $('result').classList.add('hidden');
-  $('home').classList.remove('hidden');
   document.body.classList.add('on-home');
   window.scrollTo(0, 0);
   const songs = await loadLibrary();
@@ -128,7 +127,7 @@ $('page-numbers').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-page]');
   if (btn) goToPage(Number(btn.dataset.page));
 });
-window.addEventListener('resize', () => { if (!$('home').classList.contains('hidden')) applyFilters(); });
+window.addEventListener('resize', () => { if (!$('panel').classList.contains('playing')) applyFilters(); });
 
 $('search').addEventListener('input', () => goToPage(0));
 for (const flag of document.querySelectorAll('.flag')) {
@@ -146,10 +145,8 @@ for (const flag of document.querySelectorAll('.flag')) {
 async function openSong(s) {
   stopSong();
   song = s;
-  $('home').classList.add('hidden');
-  document.body.classList.remove('on-home');
   $('result').classList.add('hidden');
-  $('play').classList.remove('hidden');
+  $('panel').classList.add('playing');
   const lang = LANGUAGE_LABELS[(s.language || '').toLowerCase()] || s.language;
   $('song-title').innerHTML = `<b>${escapeHtml(s.title)}</b><span>${escapeHtml(s.artist)}</span>${lang ? `<small>(${escapeHtml(lang)})</small>` : ''}`;
   $('lines').innerHTML = '';
@@ -336,7 +333,7 @@ function currentTime() {
 }
 
 function onKey(e) {
-  if ($('play').classList.contains('hidden')) return;
+  if (!$('panel').classList.contains('playing')) return;
   if (e.key === 'Escape') { act('home'); return; }
   if (!state) return;
   const shortcut = { Enter: 'play', '-': 'slower', '=': 'faster', '+': 'faster', ArrowLeft: 'back', ArrowRight: 'fwd' }[e.key];
