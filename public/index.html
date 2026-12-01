@@ -71,27 +71,22 @@
       <div class="progress"><div id="bar"></div></div>
       <div class="controls">
         <div class="ctl-group">
-        <button id="ctl-voice" class="ctl voice" title="voz (ctrl m)" data-action="voice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>voz</span><kbd>ctrl m</kbd></button>
-        <button id="ctl-wait" class="ctl toggle-ctl" title="asistido (ctrl y)" data-action="wait"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/></svg><span>asistido</span><kbd>ctrl y</kbd></button>
+          <button id="ctl-voice" class="ctl voice" title="voz (ctrl m)" data-action="voice"><kbd>ctrl m</kbd><span>voz</span></button>
+          <button id="ctl-wait" class="ctl toggle-ctl" title="asistido (ctrl y)" data-action="wait"><kbd>ctrl y</kbd><span>asistido</span></button>
         </div>
         <div class="ctl-group">
-        <button id="ctl-back" class="ctl" title="-5s (←)" data-action="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>-5s</span><kbd>←</kbd></button>
-        <button id="ctl-play" class="ctl" title="reproducir (enter)" data-action="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l9 8-9 8z" class="fill"/><path d="M17 5v14M21 5v14"/></svg><span>reproducir</span><kbd>enter</kbd></button>
-        <button id="ctl-fwd" class="ctl" title="+5s (→)" data-action="fwd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span>+5s</span><kbd>→</kbd></button>
-        <button id="ctl-restart" class="ctl" title="reiniciar (tab)" data-action="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16"/><path d="M19 4L9 12l10 8z" class="fill"/></svg><span>reiniciar</span><kbd>tab</kbd></button>
+          <button id="ctl-back" class="ctl" title="3s (←)" data-action="back"><kbd>←</kbd><span>3s</span></button>
+          <button id="ctl-play" class="ctl" title="reproducir (espacio)" data-action="play"><kbd>espacio</kbd><span>reproducir</span></button>
+          <button id="ctl-fwd" class="ctl" title="3s (→)" data-action="fwd"><kbd>→</kbd><span>3s</span></button>
+          <button id="ctl-restart" class="ctl" title="reiniciar (ctrl r)" data-action="restart"><kbd>ctrl r</kbd><span>reiniciar</span></button>
         </div>
         <div class="ctl-group">
-          <button id="ctl-slower" class="ctl icon-only" title="Más lento (-)" data-action="slower"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-          <span class="ctl-value" title="Velocidad">velocidad <b id="speed">85%</b></span>
-          <button id="ctl-faster" class="ctl icon-only" title="Más rápido (+)" data-action="faster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          <button id="ctl-slower" class="ctl" title="Más lento (-)" data-action="slower"><kbd>-</kbd></button>
+          <span class="ctl-value">velocidad <b id="speed">85%</b></span>
+          <button id="ctl-faster" class="ctl" title="Más rápido (+)" data-action="faster"><kbd>+</kbd></button>
         </div>
         <div class="ctl-group">
-          <button id="ctl-earlier" class="ctl icon-only" title="Letra antes ([)" data-action="earlier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-          <span class="ctl-value" title="Desfase de la letra">desfase <b id="offset">0.00s</b></span>
-          <button id="ctl-later" class="ctl icon-only" title="Letra después (])" data-action="later"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-        </div>
-        <div class="ctl-group">
-        <button id="ctl-home" class="ctl" title="volver (esc)" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>volver</span><kbd>esc</kbd></button>
+          <button id="ctl-home" class="ctl" title="volver (esc)" data-action="home"><kbd>esc</kbd><span>volver</span></button>
         </div>
       </div>
     </section>

@@ -4,8 +4,7 @@ const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 const MAX_SECONDS_PER_WORD = 0.7;
 const MAX_VOICE_SECONDS = 1.2;
-const OFFSET_STEP = 0.25;
-const SEEK_STEP = 5;
+const SEEK_STEP = 3;
 const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1];
 const DEFAULT_SPEED = 0.85;
 const SPEED_KEY = 'jotahscript.speed';
@@ -154,7 +153,6 @@ async function openSong(s) {
   $('song-title').innerHTML = `${escapeHtml(s.title)}<small>${escapeHtml(s.artist)}</small>`;
   $('lines').innerHTML = '';
   setStatus('Cargando letra…');
-  updateOffsetLabel();
   loadPlayer(s.youtubeId);
 
   try {
@@ -163,7 +161,7 @@ async function openSong(s) {
     if (!lrc) throw new Error('Lyrics not found');
     buildState(parseLrc(lrc));
     renderLines();
-    if (!isPlaying()) setStatus('Pulsa enter o haz clic en el video para empezar');
+    if (!isPlaying()) setStatus('Pulsa espacio o haz clic en el video para empezar');
     rafId = requestAnimationFrame(tick);
   } catch (err) {
     setStatus('No se encontró la letra sincronizada de esta canción.');
@@ -339,8 +337,9 @@ function onKey(e) {
   if ($('play').classList.contains('hidden')) return;
   if (e.key === 'Escape') { act('home'); return; }
   if (!state) return;
-  const shortcut = { Tab: 'restart', Enter: 'play', '[': 'earlier', ']': 'later', '-': 'slower', '=': 'faster', '+': 'faster', ArrowLeft: 'back', ArrowRight: 'fwd' }[e.key];
+  const shortcut = { '-': 'slower', '=': 'faster', '+': 'faster', ArrowLeft: 'back', ArrowRight: 'fwd' }[e.key];
   if (shortcut && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); act(shortcut); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === 'r') { e.preventDefault(); act('restart'); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); act('wait'); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'm') { e.preventDefault(); act('voice'); return; }
   if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -364,8 +363,9 @@ function onKey(e) {
 
   if (e.key === ' ') {
     e.preventDefault();
-    if (!w.typed) return;
-    nextWord();
+    // Space ends a word you are typing; with nothing typed it plays / pauses.
+    if (w.typed) nextWord();
+    else act('play');
     return;
   }
 
@@ -519,7 +519,7 @@ function loadPlayer(videoId) {
             if (player.getPlaybackRate() !== getSpeed()) applySpeed();
           }
           if (e.data === YT.PlayerState.PAUSED) {
-            setStatus(state.waiting ? (voiceOn ? 'Esperando a que digas o escribas la palabra…' : 'Esperando a que escribas la palabra…') : 'En pausa · pulsa enter para continuar');
+            setStatus(state.waiting ? (voiceOn ? 'Esperando a que digas o escribas la palabra…' : 'Esperando a que escribas la palabra…') : 'En pausa · pulsa espacio para continuar');
           }
           if (e.data === YT.PlayerState.ENDED) {
             if (state.current >= state.words.length) finish();
@@ -533,28 +533,8 @@ function loadPlayer(videoId) {
   else window.onYouTubeIframeAPIReady = create;
 }
 
-function offsetKey() {
-  return `jotahscript.offset.${song.id}`;
-}
-
 function getOffset() {
-  try {
-    const v = localStorage.getItem(offsetKey());
-    return v === null ? song.offset : Number(v);
-  } catch {
-    return song.offset;
-  }
-}
-
-function changeOffset(delta) {
-  const v = Math.round((getOffset() + delta) * 100) / 100;
-  try { localStorage.setItem(offsetKey(), String(v)); } catch {}
-  updateOffsetLabel();
-}
-
-function updateOffsetLabel() {
-  const v = getOffset();
-  $('offset').textContent = `${v > 0 ? '+' : ''}${v.toFixed(2)}s`;
+  return song?.offset || 0;
 }
 
 function getSpeed() {
@@ -608,9 +588,7 @@ const ACTIONS = {
   restart: () => restart(),
   home: () => { location.hash = ''; },
   slower: () => changeSpeed(-1),
-  faster: () => changeSpeed(1),
-  earlier: () => changeOffset(-OFFSET_STEP),
-  later: () => changeOffset(OFFSET_STEP)
+  faster: () => changeSpeed(1)
 };
 
 // Runs a control action and flashes its button green for a moment.
