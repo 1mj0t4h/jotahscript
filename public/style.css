@@ -144,7 +144,7 @@ body.on-home { height: 100vh; overflow: hidden; }
   .socials svg { width: 16px; height: 16px; }
   .filters { flex-wrap: wrap; }
   .search, .filters .search { flex-basis: 100%; }
-  .filters-right { margin-left: 0; flex-wrap: wrap; width: 100%; }
+  .filters-left { flex-wrap: wrap; }
   .song-row { grid-template-columns: 72px 1fr auto; gap: 12px; }
   .song-row .n { display: none; }
   .song-row img { width: 72px; }
@@ -179,8 +179,12 @@ body.on-home { height: 100vh; overflow: hidden; }
 :root[data-theme="light"] .overlay { background: rgba(0, 0, 0, .35); }
 
 .filters { justify-content: flex-start; }
-.filters-right { margin-left: auto; display: flex; align-items: center; gap: 14px; min-width: 0; }
-.filters .search { flex: 0 1 340px; }
+.filters-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.theme-toggle { margin-left: auto; }
+.filters .search { flex: 0 1 420px; height: 24px; padding: 0 10px; font-size: 13px; border-radius: 6px; }
+.filters .flags { gap: 6px; }
+.filters .flag svg { width: 30px; height: 24px; }
+.filters .flag, .filters .flag svg { border-radius: 4px; }
 .theme-toggle { position: relative; display: flex; align-items: center; justify-content: space-between; width: 62px; height: 32px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); background: rgba(var(--fg-rgb), .05); color: var(--dim); flex: none; }
 .theme-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; position: relative; z-index: 1; transition: color .2s; }
 .theme-toggle .knob { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: transform .2s ease; }
