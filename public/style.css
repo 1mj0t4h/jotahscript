@@ -87,3 +87,28 @@ button.ghost { background: transparent; color: var(--text); border: 1px solid va
   .typing { height: 200px; }
   .line { min-height: 40px; }
 }
+
+.socials { position: fixed; top: 12px; right: 20px; display: flex; gap: 14px; z-index: 5; }
+.socials a { display: flex; color: var(--dim); transition: color .15s, transform .15s; }
+.socials a:hover { color: var(--text); transform: translateY(-1px); }
+.socials svg { width: 18px; height: 18px; fill: currentColor; }
+.socials svg.outline { fill: none; stroke: currentColor; stroke-width: 2; }
+.socials svg.outline .dot { fill: currentColor; stroke: none; }
+
+.filters { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+.search { flex: 1; min-width: 0; background: var(--bg-2); color: var(--text); border: 1px solid rgba(255, 255, 255, .12); border-radius: 8px; padding: 11px 14px; font: 15px var(--font); outline: none; transition: border-color .15s; }
+.search::placeholder { color: var(--dim); }
+.search:focus { border-color: var(--text); }
+.flags { display: flex; gap: 10px; }
+.flag { padding: 0; background: none; border: 0; border-radius: 4px; opacity: .7; transition: opacity .15s, transform .15s; line-height: 0; }
+.flag:hover { transform: translateY(-1px); }
+.flag.active { opacity: 1; }
+.flag svg { width: 33px; height: 22px; border-radius: 4px; display: block; }
+.empty { color: var(--dim); text-align: center; margin-top: 40px; }
+
+@media (max-width: 760px) {
+  .socials { gap: 10px; right: 16px; top: 14px; }
+  .socials svg { width: 16px; height: 16px; }
+  .filters { flex-wrap: wrap; }
+  .search { flex-basis: 100%; }
+}

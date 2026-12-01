@@ -37,7 +37,7 @@ async function showHome() {
   $('home').classList.remove('hidden');
   const songs = await loadLibrary();
   $('song-list').innerHTML = songs.map((s) => `
-    <a class="song-card" href="#/play/${s.id}">
+    <a class="song-card" href="#/play/${s.id}" data-search="${escapeHtml(searchText(s))}" data-lang="${escapeHtml(s.language)}">
       <img src="https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg" alt="">
       <div class="meta">
         <div class="t">${escapeHtml(s.title)}</div>
@@ -45,6 +45,46 @@ async function showHome() {
         ${s.language ? `<div class="lang">${escapeHtml(s.language)}</div>` : ''}
       </div>
     </a>`).join('');
+  applyFilters();
+}
+
+const LANGUAGE_NAMES = {
+  english: 'inglés ingles',
+  spanish: 'español espanol castellano',
+  portuguese: 'portugués portugues português'
+};
+let langFilter = '';
+
+function normalize(text) {
+  return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function searchText(s) {
+  return normalize([s.title, s.artist, s.language, LANGUAGE_NAMES[s.language.toLowerCase()] || ''].join(' '));
+}
+
+function applyFilters() {
+  const terms = normalize($('search').value).split(/\s+/).filter(Boolean);
+  let visible = 0;
+  for (const card of $('song-list').children) {
+    const show = (!langFilter || card.dataset.lang === langFilter) && terms.every((t) => card.dataset.search.includes(t));
+    card.classList.toggle('hidden', !show);
+    if (show) visible++;
+  }
+  $('no-results').classList.toggle('hidden', visible > 0 || !$('song-list').children.length);
+}
+
+$('search').addEventListener('input', applyFilters);
+for (const flag of document.querySelectorAll('.flag')) {
+  flag.addEventListener('click', () => {
+    langFilter = langFilter === flag.dataset.lang ? '' : flag.dataset.lang;
+    for (const f of document.querySelectorAll('.flag')) {
+      const on = f.dataset.lang === langFilter;
+      f.classList.toggle('active', on);
+      f.setAttribute('aria-pressed', on);
+    }
+    applyFilters();
+  });
 }
 
 async function openSong(s) {
