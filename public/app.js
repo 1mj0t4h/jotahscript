@@ -368,13 +368,10 @@ function onKey(e) {
 
   if (e.key.length !== 1 || !WORD_CHAR.test(e.key)) return;
   e.preventDefault();
-  if (state.current >= state.shown) return;
-  const { PLAYING, BUFFERING, ENDED } = YT.PlayerState;
-  if (!state.waiting && ![PLAYING, BUFFERING, ENDED].includes(player.getPlayerState())) return;
   if (state.startedAt === null) state.startedAt = performance.now();
 
   if ([...w.typed].length >= w.letters.length) {
-    if (state.current + 1 >= state.shown) return;
+    if (state.current + 1 >= state.words.length) return;
     state.keystrokes++;
     nextWord();
     w = state.words[state.current];
@@ -393,13 +390,26 @@ function onKey(e) {
 }
 
 function nextWord() {
-  state.words[state.current].status = 'done';
-  renderWord(state.current);
+  const done = state.current;
+  state.words[done].status = 'done';
+  renderWord(done);
   state.current++;
   if (state.current >= state.words.length) finish();
   else renderWord(state.current);
   placeCaret();
+  catchUpTo(done);
   if (state.waiting && state.current >= state.shown) resumeFromWait();
+}
+
+// Typing drives playback: when the player finishes a word the song hasn't reached yet,
+// jump the song to that word so it is heard right as it is completed.
+function catchUpTo(i) {
+  if (!playerReady || state.finished) return;
+  const target = state.words[i].time - getOffset();
+  if (target <= player.getCurrentTime() + 0.25) return;
+  player.seekTo(Math.max(0, target), true);
+  state.waiting = false;
+  if (!isPlaying()) player.playVideo();
 }
 
 function resumeFromWait() {
