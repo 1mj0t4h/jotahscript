@@ -18,6 +18,7 @@ const VOICE_LOOKAHEAD = 3;
 let recognition = null;
 let voiceOn = false;
 let voiceConsumed = [];
+let voiceUnmatched = 0;
 
 let waitMode = true;
 try { waitMode = localStorage.getItem(WAIT_KEY) !== '0'; } catch {}
@@ -336,15 +337,12 @@ function currentTime() {
 
 function onKey(e) {
   if ($('play').classList.contains('hidden')) return;
-  if (e.key === 'Escape') { location.hash = ''; return; }
+  if (e.key === 'Escape') { act('home'); return; }
   if (!state) return;
-  if (e.key === 'Tab') { e.preventDefault(); restart(); return; }
-  if (e.key === 'Enter') { e.preventDefault(); togglePlay(); return; }
-  if (e.key === '[' || e.key === ']') { changeOffset(e.key === ']' ? OFFSET_STEP : -OFFSET_STEP); return; }
-  if (e.key === '-' || e.key === '=' || e.key === '+') { e.preventDefault(); changeSpeed(e.key === '-' ? -1 : 1); return; }
-  if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); toggleWaitMode(); return; }
-  if (e.ctrlKey && e.key.toLowerCase() === 'm') { e.preventDefault(); toggleVoice(); return; }
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seek(e.key === 'ArrowRight' ? SEEK_STEP : -SEEK_STEP); return; }
+  const shortcut = { Tab: 'restart', Enter: 'play', '[': 'earlier', ']': 'later', '-': 'slower', '=': 'faster', '+': 'faster', ArrowLeft: 'back', ArrowRight: 'fwd' }[e.key];
+  if (shortcut && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); act(shortcut); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); act('wait'); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === 'm') { e.preventDefault(); act('voice'); return; }
   if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
 
   let w = state.words[state.current];
@@ -420,9 +418,9 @@ function toggleWaitMode() {
 }
 
 function updateWaitLabel() {
-  const btn = $('wait-toggle');
+  const btn = $('ctl-wait');
   btn.classList.toggle('on', waitMode);
-  btn.querySelector('b').textContent = waitMode ? 'on' : 'off';
+  btn.setAttribute('aria-pressed', waitMode);
 }
 
 function stats() {
@@ -601,8 +599,36 @@ window.addEventListener('focus', () => {
 });
 $('typing').addEventListener('click', () => window.focus());
 $('shield').addEventListener('click', togglePlay);
-$('voice-toggle').addEventListener('click', (e) => { toggleVoice(); e.currentTarget.blur(); });
-$('wait-toggle').addEventListener('click', (e) => { toggleWaitMode(); e.currentTarget.blur(); });
+const ACTIONS = {
+  voice: () => toggleVoice(),
+  wait: () => toggleWaitMode(),
+  play: () => togglePlay(),
+  back: () => seek(-SEEK_STEP),
+  fwd: () => seek(SEEK_STEP),
+  restart: () => restart(),
+  home: () => { location.hash = ''; },
+  slower: () => changeSpeed(-1),
+  faster: () => changeSpeed(1),
+  earlier: () => changeOffset(-OFFSET_STEP),
+  later: () => changeOffset(OFFSET_STEP)
+};
+
+// Runs a control action and flashes its button green for a moment.
+function act(name) {
+  ACTIONS[name]();
+  const btn = $(`ctl-${name}`);
+  if (!btn || name === 'voice' || name === 'wait') return;
+  btn.classList.remove('flash');
+  void btn.offsetWidth;
+  btn.classList.add('flash');
+  clearTimeout(btn.flashTimer);
+  btn.flashTimer = setTimeout(() => btn.classList.remove('flash'), 250);
+}
+
+for (const btn of document.querySelectorAll('.ctl[data-action]')) {
+  btn.addEventListener('mousedown', (e) => e.preventDefault());
+  btn.addEventListener('click', () => act(btn.dataset.action));
+}
 updateWaitLabel();
 $('again').addEventListener('click', restart);
 $('home-btn').addEventListener('click', () => { location.hash = ''; });
@@ -628,9 +654,10 @@ function startRecognition() {
   recognition.lang = VOICE_LANGS[(song?.language || '').toLowerCase()] || 'en-US';
   recognition.continuous = true;
   recognition.interimResults = true;
+  recognition.maxAlternatives = 5;
   voiceConsumed = [];
+  voiceUnmatched = 0;
   recognition.onresult = onSpeech;
-  recognition.onstart = () => setHeard('escuchando…');
   recognition.onerror = (e) => {
     if (e.error === 'no-speech' || e.error === 'aborted') return;
     const messages = {
@@ -659,32 +686,33 @@ function stopVoice(keepMessage = false) {
 }
 
 function updateVoiceLabel() {
-  const btn = $('voice-toggle');
+  const btn = $('ctl-voice');
   btn.classList.toggle('on', voiceOn);
-  btn.querySelector('b').textContent = voiceOn ? 'on' : 'off';
+  btn.setAttribute('aria-pressed', voiceOn);
 }
 
 function onSpeech(e) {
   if (!state || state.finished) return;
   for (let r = e.resultIndex; r < e.results.length; r++) {
     const result = e.results[r];
-    const transcript = result[0].transcript.trim();
-    if (transcript) setHeard(transcript);
-    const spoken = transcript.split(/\s+/).map(plainWord).filter(Boolean);
+    const alternatives = [...result].map((alt) => alt.transcript.trim().split(/\s+/).map(plainWord).filter(Boolean));
+    const spoken = alternatives[0];
     let k = voiceConsumed[r] || 0;
     while (k < spoken.length) {
-      const used = matchSpoken(spoken, k);
+      const used = matchSpoken(spoken, k, alternatives);
       // The last word of an interim result may still change: keep it unless it matched.
       if (!used && !result.isFinal && k === spoken.length - 1) break;
+      if (!used) voiceUnmatched++;
       k += used || 1;
     }
     voiceConsumed[r] = k;
   }
 }
 
+// Only voice errors are shown; what the recognizer heard stays hidden.
 function setHeard(text, isError = false) {
   const el = $('heard');
-  el.textContent = text ? `🎙 ${text}` : '';
+  el.textContent = text;
   el.classList.toggle('error', isError);
 }
 
@@ -693,6 +721,27 @@ function similar(a, b) {
   if (a === b) return true;
   if (Math.min(a.length, b.length) < 3) return false;
   return editDistance(a, b) <= (Math.max(a.length, b.length) >= 6 ? 2 : 1);
+}
+
+// Rough sound-alike key: consonants only, with similar sounds grouped (t/d, k/g, p/b, f/v, s/z…).
+const SOUND_GROUPS = { d: 't', g: 'k', c: 'k', q: 'k', b: 'p', v: 'f', z: 's', x: 's', j: 'y', ñ: 'n' };
+function soundKey(word) {
+  return [...word.replace(/ph/g, 'f').replace(/gh/g, '').replace(/ck/g, 'k').replace(/th/g, 't')]
+    .filter((c) => !'aeiouyhw'.includes(c))
+    .map((c) => SOUND_GROUPS[c] || c)
+    .join('')
+    .replace(/(.)\1+/g, '$1');
+}
+
+// Very forgiving check, used only for the word the player is expected to say next.
+function soundsLike(a, b) {
+  if (similar(a, b)) return true;
+  const ka = soundKey(a);
+  const kb = soundKey(b);
+  if (!ka || !kb) return a[0] === b[0] || editDistance(a, b) <= Math.ceil(Math.max(a.length, b.length) / 2);
+  if (ka === kb) return true;
+  return Math.max(ka.length, kb.length) >= 2 && editDistance(ka, kb) <= 1
+    && editDistance(a, b) <= Math.max(2, Math.ceil(Math.max(a.length, b.length) * 0.6));
 }
 
 function editDistance(a, b) {
@@ -707,27 +756,40 @@ function editDistance(a, b) {
   return prev[b.length];
 }
 
-function matchSpoken(spoken, k) {
+function matchSpoken(spoken, k, alternatives = [spoken]) {
   if (!state || state.finished) return 0;
   const limit = Math.min(state.words.length, Math.max(state.shown, state.current + 1), state.current + VOICE_LOOKAHEAD);
   for (let i = state.current; i < limit; i++) {
     const w = state.words[i];
     const target = plainWord(w.letters.map((c) => w.chars[c]).join(''));
+    // The expected word gets a forgiving, sound-alike match; words further ahead must be close.
+    const same = i === state.current ? soundsLike : similar;
     let used = 0;
-    if (similar(spoken[k], target)) used = 1;
-    else if (k + 1 < spoken.length && similar(spoken[k] + spoken[k + 1], target)) used = 2;
+    for (const alt of alternatives) {
+      if (alt[k] && same(alt[k], target)) { used = 1; break; }
+      if (alt[k] && alt[k + 1] && similar(alt[k] + alt[k + 1], target)) { used = 2; break; }
+    }
     if (!used) continue;
+    // Words skipped over count as said when the player did say something for each of them.
+    const skipped = i - state.current;
     for (let j = state.current; j < i; j++) {
-      state.words[j].status = 'missed';
+      if (voiceUnmatched >= skipped) completeWord(state.words[j]);
+      else state.words[j].status = 'missed';
       renderWord(j);
     }
+    voiceUnmatched = 0;
     state.current = i;
     if (state.startedAt === null) state.startedAt = performance.now();
-    w.typed = w.letters.map((k) => w.chars[k]).join('');
-    state.keystrokes += w.letters.length;
-    state.correctKeys += w.letters.length;
+    completeWord(w);
     nextWord();
     return used;
   }
   return 0;
+}
+
+function completeWord(w) {
+  w.typed = w.letters.map((k) => w.chars[k]).join('');
+  w.status = 'done';
+  state.keystrokes += w.letters.length;
+  state.correctKeys += w.letters.length;
 }
