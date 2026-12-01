@@ -223,8 +223,8 @@ function showEditor(first = false) {
   editBanner = BANNERS.includes(profile?.banner) ? profile.banner : 'doodle';
   renderPickers();
   $('edit-socials').innerHTML = Object.entries(SOCIALS).map(([key, so]) => `
-    <label class="social-input"><svg viewBox="0 0 24 24" aria-hidden="true">${so.icon}</svg>
-      <input class="search" data-social="${key}" placeholder="${so.label}" value="${escapeHtml(profile?.socials?.[key] || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120">
+    <label class="social-input" title="${so.label}"><svg viewBox="0 0 24 24" aria-hidden="true">${so.icon}</svg><span class="social-prefix">${so.prefix}</span>
+      <input data-social="${key}" placeholder="${escapeHtml(t('edit.socialPlaceholder'))}" aria-label="${so.label}" value="${escapeHtml(profile?.socials?.[key] || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60">
     </label>`).join('');
   setEditMsg('');
   showView('editor-view');

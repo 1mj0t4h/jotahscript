@@ -555,20 +555,19 @@ body.on-home { height: 100vh; overflow: hidden; }
 /* Social links on profiles, and the inputs to set them */
 .profile-socials { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px 0; }
 .profile-socials:empty { display: none; }
-.social-link { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px 7px 9px; border: 1px solid var(--line); border-radius: 999px; background: rgba(var(--fg-rgb), .05); color: var(--text); font: 600 13px var(--font); text-decoration: none; transition: transform .15s, background .15s, border-color .15s; }
-.social-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.social-link:hover { transform: translateY(-2px); border-color: rgba(var(--fg-rgb), .3); background: rgba(var(--fg-rgb), .09); }
-.social-instagram svg { color: #e1306c; }
-.social-tiktok svg { color: #25f4ee; }
-.social-youtube svg { color: #ff0033; }
-.social-linkedin svg { color: #0a66c2; }
-.social-github svg, .social-x svg { color: var(--text); }
-.social-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
-.social-input { position: relative; display: flex; align-items: center; }
-.social-input svg { position: absolute; left: 11px; width: 17px; height: 17px; fill: none; stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.social-input .search { width: 100%; padding: 9px 10px 9px 36px; font-size: 13.5px; }
-.social-input:focus-within svg { stroke: var(--text); }
-@media (max-width: 460px) { .social-inputs { grid-template-columns: 1fr; } }
+.profile-socials { gap: 10px; }
+.social-link { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid rgba(var(--fg-rgb), .14); border-radius: 50%; background: rgba(var(--fg-rgb), .06); color: var(--text); transition: transform .15s, background .15s, border-color .15s; }
+.social-link svg { width: 18px; height: 18px; }
+.social-link:hover { transform: translateY(-2px); border-color: rgba(var(--fg-rgb), .4); background: rgba(var(--fg-rgb), .14); }
+.social-link:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.social-inputs { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.social-input { display: flex; align-items: center; gap: 0; min-width: 0; padding: 0 12px 0 11px; border: 1px solid var(--line); border-radius: 8px; background: rgba(var(--fg-rgb), .04); cursor: text; transition: border-color .15s; }
+.social-input:focus-within { border-color: rgba(var(--fg-rgb), .4); }
+.social-input svg { flex: none; width: 16px; height: 16px; margin-right: 10px; color: var(--dim); transition: color .15s; }
+.social-input:focus-within svg { color: var(--text); }
+.social-prefix { flex: none; color: var(--dim); font-size: 13.5px; white-space: nowrap; }
+.social-input input { flex: 1; min-width: 0; padding: 10px 0; border: none; outline: none; background: transparent; color: var(--text); font: 600 13.5px var(--font); }
+.social-input input::placeholder { color: var(--hidden); font-weight: 400; }
 
 /* Public profile of another player */
 .player-dialog .dialog-body { position: relative; }

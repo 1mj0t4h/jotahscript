@@ -133,11 +133,10 @@ service cloud.firestore {
     // Social links: only usernames are stored (the site builds the links), one per known network.
     function validSocials(s) {
       let handle = '^[A-Za-z0-9._-]{1,40}$';
-      return s is map && s.keys().hasOnly(['instagram', 'x', 'tiktok', 'youtube', 'github', 'linkedin'])
+      return s is map && s.keys().hasOnly(['linkedin', 'instagram', 'x', 'github', 'tiktok'])
         && (!('instagram' in s) || (s.instagram is string && s.instagram.matches(handle)))
         && (!('x' in s) || (s.x is string && s.x.matches(handle)))
         && (!('tiktok' in s) || (s.tiktok is string && s.tiktok.matches(handle)))
-        && (!('youtube' in s) || (s.youtube is string && s.youtube.matches(handle)))
         && (!('github' in s) || (s.github is string && s.github.matches(handle)))
         && (!('linkedin' in s) || (s.linkedin is string && s.linkedin.matches(handle)));
     }
