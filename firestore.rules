@@ -43,6 +43,11 @@ service cloud.firestore {
           || (w().scores[w().lastSong] <= resource.data.best && w().best == resource.data.best && w().bestSong == resource.data.bestSong));
     }
 
+    // Avatar colors players can pick (public/avatar.js).
+    function colors() {
+      return ['orange', 'pink', 'purple', 'blue', 'teal', 'green', 'yellow', 'red', 'brown', 'gray'];
+    }
+
     function w() { return request.resource.data; }
 
     function isThisWeek(week) {
@@ -51,7 +56,8 @@ service cloud.firestore {
 
     function validWeek() {
       let keys = ['name', 'username', 'photo', 'scores', 'lastSong', 'best', 'bestSong', 'updatedAt'];
-      return w().keys().hasAll(keys) && w().keys().hasOnly(keys)
+      return w().keys().hasAll(keys) && w().keys().hasOnly(keys.concat(['color']))
+        && w().get('color', 'orange') in colors()
         && w().name is string && w().name.size() > 0 && w().name.size() <= 40
         && w().photo is string && w().photo.size() <= 500
         && w().name == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
@@ -72,7 +78,9 @@ service cloud.firestore {
 
     function validShape() {
       let keys = ['name', 'username', 'joined', 'photo', 'streak', 'bestStreak', 'lastDay', 'songsCompleted', 'bestScore', 'bestSong', 'updatedAt'];
-      return d().keys().hasAll(keys) && d().keys().hasOnly(keys)
+      return d().keys().hasAll(keys) && d().keys().hasOnly(keys.concat(['color', 'banner']))
+        && d().get('color', 'orange') in colors()
+        && d().get('banner', 'doodle') in ['doodle', 'waves', 'confetti', 'night', 'plain']
         && d().name is string && d().name.size() > 0 && d().name.size() <= 40
         && d().username is string && d().username.matches('^[a-z0-9_]{3,20}$')
         && d().joined is timestamp
@@ -94,7 +102,7 @@ service cloud.firestore {
     }
 
     function profileOnly() {
-      return d().diff(p()).affectedKeys().hasOnly(['name', 'username', 'photo', 'joined']);
+      return d().diff(p()).affectedKeys().hasOnly(['name', 'username', 'photo', 'joined', 'color', 'banner']);
     }
 
     function oneMoreSong() {

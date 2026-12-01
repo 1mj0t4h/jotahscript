@@ -10,8 +10,9 @@ const FOOTER = {
 
 const STRINGS = {
   en: {
+    'edit.color': 'Avatar color', 'edit.banner': 'Banner', 'banner.doodle': 'Doodles', 'banner.waves': 'Waves', 'banner.confetti': 'Confetti', 'banner.night': 'Night', 'banner.plain': 'Plain',
     'profile.you': 'Profile', 'profile.joined': 'Joined {date}', 'profile.onlyYou': 'only you can see this', 'profile.stats': 'Statistics',
-    'profile.bestStreakShort': 'best: {n}', 'profile.week': 'this week', 'profile.score': 'best score',
+    'profile.bestStreakShort': 'best: {n}', 'profile.week': 'points this week', 'profile.score': 'best score',
     'edit.title': 'Edit profile', 'edit.titleNew': 'Create your profile', 'edit.short': 'Edit',
     'edit.intro': 'Change how other players see you.', 'edit.introNew': 'Choose how you will appear in the ranking.',
     'edit.name': 'Name', 'edit.username': 'Username', 'edit.usernameHelp': '3–20 characters: lowercase letters, numbers and _',
@@ -81,8 +82,9 @@ const STRINGS = {
     'tour.5t': 'Back to home', 'tour.5p': 'With this button, or the <b>esc</b> key, you go back to the song list.',
   },
   es: {
+    'edit.color': 'Color del avatar', 'edit.banner': 'Banner', 'banner.doodle': 'Dibujos', 'banner.waves': 'Olas', 'banner.confetti': 'Confeti', 'banner.night': 'Noche', 'banner.plain': 'Liso',
     'profile.you': 'Perfil', 'profile.joined': 'Se unió en {date}', 'profile.onlyYou': 'solo lo ves tú', 'profile.stats': 'Estadísticas',
-    'profile.bestStreakShort': 'mejor: {n}', 'profile.week': 'esta semana', 'profile.score': 'mejor puntaje',
+    'profile.bestStreakShort': 'mejor: {n}', 'profile.week': 'puntos esta semana', 'profile.score': 'mejor puntaje',
     'edit.title': 'Editar perfil', 'edit.titleNew': 'Crea tu perfil', 'edit.short': 'Editar',
     'edit.intro': 'Cambia cómo te ven los demás jugadores.', 'edit.introNew': 'Elige cómo vas a aparecer en el ranking.',
     'edit.name': 'Nombre', 'edit.username': 'Nombre de usuario', 'edit.usernameHelp': '3 a 20 caracteres: minúsculas, números y _',
@@ -152,8 +154,9 @@ const STRINGS = {
     'tour.5t': 'Volver al inicio', 'tour.5p': 'Con este botón, o la tecla <b>esc</b>, regresas a la lista de canciones.',
   },
   pt: {
+    'edit.color': 'Cor do avatar', 'edit.banner': 'Banner', 'banner.doodle': 'Desenhos', 'banner.waves': 'Ondas', 'banner.confetti': 'Confete', 'banner.night': 'Noite', 'banner.plain': 'Liso',
     'profile.you': 'Perfil', 'profile.joined': 'Entrou em {date}', 'profile.onlyYou': 'só você vê isso', 'profile.stats': 'Estatísticas',
-    'profile.bestStreakShort': 'melhor: {n}', 'profile.week': 'esta semana', 'profile.score': 'melhor pontuação',
+    'profile.bestStreakShort': 'melhor: {n}', 'profile.week': 'pontos esta semana', 'profile.score': 'melhor pontuação',
     'edit.title': 'Editar perfil', 'edit.titleNew': 'Crie seu perfil', 'edit.short': 'Editar',
     'edit.intro': 'Mude como os outros jogadores veem você.', 'edit.introNew': 'Escolha como você vai aparecer no ranking.',
     'edit.name': 'Nome', 'edit.username': 'Nome de usuário', 'edit.usernameHelp': '3 a 20 caracteres: minúsculas, números e _',

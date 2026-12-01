@@ -158,6 +158,7 @@
           <h2 id="editor-title">Create your profile</h2>
           <p id="editor-intro"></p>
         </header>
+        <div id="edit-preview" class="edit-preview" aria-hidden="true"></div>
         <label class="field"><span data-i18n="edit.name">Name</span>
           <input id="edit-name" class="search" maxlength="40" autocomplete="nickname" required>
         </label>
@@ -165,6 +166,12 @@
           <span class="at-input"><i>@</i><input id="edit-username" class="search" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" required></span>
           <small data-i18n="edit.usernameHelp">3–20 characters: letters, numbers and _</small>
         </label>
+        <div class="field"><span data-i18n="edit.color">Avatar color</span>
+          <div id="edit-colors" class="swatches" role="group" data-i18n-attr="aria-label:edit.color"></div>
+        </div>
+        <div class="field"><span data-i18n="edit.banner">Banner</span>
+          <div id="edit-banners" class="banner-picks" role="group" data-i18n-attr="aria-label:edit.banner"></div>
+        </div>
         <p class="edit-private" data-i18n="edit.private">Your email stays private: only you can see it. Everyone else sees your name and @username.</p>
         <p id="edit-msg" class="login-msg error hidden" role="alert"></p>
         <div class="edit-actions">
@@ -174,6 +181,7 @@
       </form>
       <div id="profile-view" class="profile-view hidden">
         <div class="profile-cover">
+          <div id="profile-banner" class="profile-banner"></div>
           <span id="profile-avatar" class="profile-avatar"></span>
         </div>
         <div class="profile-head">

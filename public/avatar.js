@@ -1,0 +1,123 @@
+// Player look: a colored ball with eyes as the avatar, and a banner behind it on the profile.
+// Everything is drawn here as SVG, so no images are uploaded or stored.
+
+export const COLORS = {
+  orange: '#ff7a1a',
+  pink: '#ff3d8b',
+  purple: '#8b5cf6',
+  blue: '#2f80ff',
+  teal: '#14b8a6',
+  green: '#22c55e',
+  yellow: '#f5b800',
+  red: '#ef4444',
+  brown: '#a0623a',
+  gray: '#6b7280'
+};
+
+export const BANNERS = ['doodle', 'waves', 'confetti', 'night', 'plain'];
+
+// A stable default color for players who haven't picked one.
+export function defaultColor(seed = '') {
+  const names = Object.keys(COLORS);
+  return names[hash(seed) % names.length];
+}
+
+export function colorOf(p, seed) {
+  return COLORS[p?.color] ? p.color : defaultColor(seed);
+}
+
+function hash(text) {
+  let h = 2166136261;
+  for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+// Small deterministic random generator, so a banner looks the same every time for the same player.
+function random(seed) {
+  let s = hash(seed) || 1;
+  return () => {
+    s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+    return ((s >>> 0) % 100000) / 100000;
+  };
+}
+
+/** The avatar: a soft ball in the player's color with two eyes. */
+export function blobSvg(color) {
+  const fill = COLORS[color] || COLORS.orange;
+  return `<svg class="blob" viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M52 6c23 1 41 18 42 42 1 26-17 46-43 46C25 94 6 77 6 51 6 25 27 5 52 6z" fill="${fill}"/>
+    <ellipse cx="34" cy="30" rx="13" ry="7" fill="#fff" opacity=".18" transform="rotate(-30 34 30)"/>
+    <rect x="34" y="34" width="11" height="22" rx="5.5" fill="#fff" transform="rotate(-8 39 45)"/>
+    <rect x="56" y="32" width="11" height="22" rx="5.5" fill="#fff" transform="rotate(-8 61 43)"/>
+  </svg>`;
+}
+
+// Music doodles, 24×24, drawn as lines.
+const DOODLES = [
+  '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
+  '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
+  '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3a9 9 0 0 1 9 9"/>',
+  '<path d="M7 4l13 8-13 8z"/>',
+  '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  '<path d="M12 20s-7-4.3-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.7-7 10-7 10z"/>',
+  '<path d="M3 12h2l2-5 3 10 3-14 3 12 2-3h3"/>',
+  '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 7v6M11 7v6M15 7v6M19 7v6"/>',
+  '<path d="M8 18V7l10-3v11"/><circle cx="6" cy="18" r="2.5"/><circle cx="16" cy="15" r="2.5"/>',
+  '<path d="M4 4h16v16H4z"/><circle cx="12" cy="13" r="4"/><circle cx="12" cy="8" r="1"/>',
+  '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'
+];
+
+/** The banner behind the avatar, 520×120. */
+export function bannerSvg(banner, color, seed) {
+  const base = COLORS[color] || COLORS.orange;
+  const rnd = random(`${seed}:${banner}`);
+  const W = 520;
+  const H = 120;
+  let body = '';
+  if (banner === 'waves') {
+    body = `<rect width="${W}" height="${H}" fill="${base}"/><rect width="${W}" height="${H}" fill="#000" opacity=".35"/>`;
+    for (let i = 0; i < 5; i++) {
+      const y = 30 + i * 20;
+      const a = 8 + rnd() * 10;
+      body += `<path d="M0 ${y} C 90 ${y - a}, 170 ${y + a}, 260 ${y} S 430 ${y - a}, ${W} ${y} V ${H} H 0 Z" fill="#fff" opacity="${0.05 + i * 0.025}"/>`;
+    }
+  } else if (banner === 'confetti') {
+    body = `<rect width="${W}" height="${H}" fill="#141414"/>`;
+    const colors = Object.values(COLORS);
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * W;
+      const y = rnd() * H;
+      const c = i % 3 === 0 ? base : colors[Math.floor(rnd() * colors.length)];
+      body += rnd() < 0.5
+        ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(2 + rnd() * 3).toFixed(1)}" fill="${c}" opacity=".85"/>`
+        : `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="10" height="4" rx="2" fill="${c}" opacity=".85" transform="rotate(${Math.round(rnd() * 180)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`;
+    }
+  } else if (banner === 'night') {
+    const gid = `sky${hash(seed + color)}`;
+    body = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1026"/><stop offset="1" stop-color="${base}" stop-opacity=".55"/></linearGradient></defs><rect width="${W}" height="${H}" fill="#0b1026"/><rect width="${W}" height="${H}" fill="url(#${gid})"/>`;
+    for (let i = 0; i < 60; i++) {
+      body += `<circle cx="${(rnd() * W).toFixed(1)}" cy="${(rnd() * H * 0.85).toFixed(1)}" r="${(0.5 + rnd() * 1.3).toFixed(1)}" fill="#fff" opacity="${(0.4 + rnd() * 0.6).toFixed(2)}"/>`;
+    }
+    body += `<circle cx="440" cy="36" r="16" fill="#fff8dc"/><circle cx="447" cy="31" r="15" fill="#0f1530"/>`;
+  } else if (banner === 'plain') {
+    body = `<rect width="${W}" height="${H}" fill="${base}"/><rect width="${W}" height="${H}" fill="#000" opacity=".25"/>`;
+  } else {
+    // Default: scattered music doodles, like a patterned wallpaper.
+    body = `<rect width="${W}" height="${H}" fill="${base}"/><rect width="${W}" height="${H}" fill="#000" opacity=".55"/><g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".38">`;
+    const step = 40;
+    for (let row = 0; row * step < H + step; row++) {
+      for (let col = 0; col * step < W + step; col++) {
+        const x = col * step + (row % 2) * (step / 2) + (rnd() - 0.5) * 12 - 12;
+        const y = row * step + (rnd() - 0.5) * 12 - 12;
+        const s = 0.7 + rnd() * 0.35;
+        const r = Math.round((rnd() - 0.5) * 60);
+        const icon = DOODLES[Math.floor(rnd() * DOODLES.length)];
+        body += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r} 12 12) scale(${s.toFixed(2)})">${icon}</g>`;
+        if (rnd() < 0.35) body += `<circle cx="${(x + step / 2).toFixed(1)}" cy="${(y + step / 2).toFixed(1)}" r="1.4" fill="#fff" stroke="none"/>`;
+      }
+    }
+    body += '</g>';
+  }
+  return `<svg class="banner-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${body}</svg>`;
+}

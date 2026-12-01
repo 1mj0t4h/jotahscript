@@ -2,6 +2,7 @@
 import { t, applyI18n, uiLang } from './i18n.js';
 import { firebaseConfig } from './firebase-config.js';
 import { loadLibrary } from './library.js';
+import { COLORS, BANNERS, colorOf, blobSvg, bannerSvg } from './avatar.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.10.0';
 const EMAIL_KEY = 'jotahscript.loginEmail';
@@ -46,16 +47,9 @@ function publicName() {
   return profile?.name || user?.displayName || '';
 }
 
-function avatarHtml(photo, name) {
-  return photo
-    ? `<img src="${escapeHtml(photo)}" alt="" referrerpolicy="no-referrer" loading="lazy">`
-    : `<span class="avatar-letter" style="--hue:${hue(name)}">${escapeHtml((name || '?')[0].toUpperCase())}</span>`;
-}
-
-function hue(text = '') {
-  let h = 0;
-  for (const c of text) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
+// p: a users/ or weeks/ document (or the signed-in profile); seed: its uid, for the default color.
+function avatarHtml(p, seed) {
+  return `<span class="avatar">${blobSvg(colorOf(p, seed))}</span>`;
 }
 
 async function onUser(u) {
@@ -69,13 +63,6 @@ async function onUser(u) {
     profile = snap.exists() ? snap.data() : null;
     // A new player (or one from before usernames existed) picks a name and @username first.
     if (!profile?.username) showEditor(true);
-    else {
-      const photo = (u.photoURL || '').slice(0, 500);
-      if (profile.photo !== photo) {
-        await fb.updateDoc(fb.doc(fb.db, 'users', u.uid), { photo });
-        profile.photo = photo;
-      }
-    }
   } catch (err) {
     console.warn('Could not load the player profile', err);
   }
@@ -92,7 +79,7 @@ function renderAccountButton() {
   }
   const name = publicName() || t('profile.you');
   btn.classList.add('signed-in');
-  btn.innerHTML = `${avatarHtml(user.photoURL, name)}<span>${escapeHtml(name)}</span>`;
+  btn.innerHTML = `${avatarHtml(profile, user.uid)}<span>${escapeHtml(name)}</span>`;
   btn.title = name;
 }
 
@@ -119,7 +106,8 @@ function showLogin(message = '', error = false) {
 async function showProfile() {
   const p = profile || {};
   const name = publicName();
-  $('profile-avatar').innerHTML = avatarHtml(user.photoURL, name);
+  $('profile-avatar').innerHTML = avatarHtml(p, user.uid);
+  $('profile-banner').innerHTML = bannerSvg(p.banner || 'doodle', colorOf(p, user.uid), user.uid);
   $('profile-name').textContent = name;
   $('profile-username').textContent = p.username ? `@${p.username}` : '';
   $('profile-email').textContent = user.email || '';
@@ -137,7 +125,7 @@ async function showProfile() {
   try {
     const snap = await fb.getDoc(fb.doc(fb.db, 'weeks', String(weekNumber()), 'players', user.uid));
     const best = snap.exists() ? snap.data().best || 0 : 0;
-    if (best !== weekBest) { weekBest = best; if (!$('profile-view').classList.contains('hidden')) showProfile(); }
+    if (best !== weekBest) { weekBest = best; if ($('login-dialog').open && !$('profile-view').classList.contains('hidden')) showProfile(); }
   } catch {}
 }
 
@@ -147,9 +135,23 @@ function showEditor(first = false) {
   $('edit-cancel').classList.toggle('hidden', first);
   $('edit-name').value = profile?.name && profile?.username ? profile.name : (user?.displayName || '').slice(0, 40);
   $('edit-username').value = profile?.username || '';
+  editColor = colorOf(profile, user.uid);
+  editBanner = BANNERS.includes(profile?.banner) ? profile.banner : 'doodle';
+  renderPickers();
   setEditMsg('');
   showView('editor-view');
   $('edit-name').focus();
+}
+
+let editColor = 'orange';
+let editBanner = 'doodle';
+
+function renderPickers() {
+  $('edit-preview').innerHTML = `<span class="edit-banner">${bannerSvg(editBanner, editColor, user.uid)}</span><span class="avatar">${blobSvg(editColor)}</span>`;
+  $('edit-colors').innerHTML = Object.entries(COLORS).map(([name, hex]) =>
+    `<button type="button" class="swatch${name === editColor ? ' on' : ''}" data-color="${name}" style="--c:${hex}" aria-label="${name}" aria-pressed="${name === editColor}"></button>`).join('');
+  $('edit-banners').innerHTML = BANNERS.map((b) =>
+    `<button type="button" class="banner-pick${b === editBanner ? ' on' : ''}" data-banner="${b}" aria-label="${escapeHtml(t(`banner.${b}`))}" title="${escapeHtml(t(`banner.${b}`))}" aria-pressed="${b === editBanner}">${bannerSvg(b, editColor, user.uid)}</button>`).join('');
 }
 
 function setEditMsg(text) {
@@ -175,12 +177,12 @@ async function saveProfile(e) {
       if (taken.exists() && taken.data().uid !== user.uid) { setEditMsg(t('edit.taken')); return; }
     }
     const ref = sdk.doc(sdk.db, 'users', user.uid);
-    const photo = (user.photoURL || '').slice(0, 500);
+    const photo = '';
     const batch = sdk.writeBatch(sdk.db);
     if (!profile) {
-      batch.set(ref, { name, username, photo, streak: 0, bestStreak: 0, lastDay: 0, songsCompleted: 0, bestScore: 0, bestSong: '', joined: sdk.serverTimestamp(), updatedAt: sdk.serverTimestamp() });
+      batch.set(ref, { name, username, photo, color: editColor, banner: editBanner, streak: 0, bestStreak: 0, lastDay: 0, songsCompleted: 0, bestScore: 0, bestSong: '', joined: sdk.serverTimestamp(), updatedAt: sdk.serverTimestamp() });
     } else {
-      batch.update(ref, { name, username, photo, ...(profile.joined ? {} : { joined: sdk.serverTimestamp() }) });
+      batch.update(ref, { name, username, photo, color: editColor, banner: editBanner, ...(profile.joined ? {} : { joined: sdk.serverTimestamp() }) });
     }
     if (username !== old) {
       batch.set(sdk.doc(sdk.db, 'usernames', username), { uid: user.uid });
@@ -316,7 +318,8 @@ export async function recordSong({ songId, score }) {
         tx.set(weekRef, {
           name: p.name,
           username: p.username,
-          photo: p.photo,
+          photo: '',
+          color: colorOf(p, user.uid),
           scores: { ...(w?.scores || {}), [song]: score },
           lastSong: song,
           best,
@@ -415,7 +418,7 @@ document.querySelectorAll('.rank-tab').forEach((b) => b.setAttribute('aria-selec
     list.innerHTML = rows.map((docSnap, i) => {
       const p = docSnap.data();
       const me = user && docSnap.id === user.uid;
-      const avatar = avatarHtml(p.photo, p.name);
+      const avatar = avatarHtml(p, docSnap.id);
       return `<li class="rank-row${me ? ' me' : ''}"><span class="rank-n">${i + 1}</span>${avatar}<span class="rank-name">${escapeHtml(p.name || '?')}${p.username ? `<small>@${escapeHtml(p.username)}</small>` : ''}</span><b class="rank-value">${value(p) ?? 0}</b><span class="rank-unit">${unit}</span></li>`;
     }).join('');
   } catch (err) {
@@ -437,6 +440,8 @@ $('login-form').addEventListener('submit', sendEmailLink);
 $('logout-btn').addEventListener('click', logout);
 $('editor-view').addEventListener('submit', saveProfile);
 $('edit-btn').addEventListener('click', () => showEditor(false));
+$('edit-colors').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { editColor = b.dataset.color; renderPickers(); } });
+$('edit-banners').addEventListener('click', (e) => { const b = e.target.closest('[data-banner]'); if (b) { editBanner = b.dataset.banner; renderPickers(); } });
 $('edit-cancel').addEventListener('click', showProfile);
 $('edit-username').addEventListener('input', (e) => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20); });
 document.querySelectorAll('.rank-tab').forEach((b) => b.addEventListener('click', () => showBoard(b.dataset.board)));
@@ -445,7 +450,7 @@ document.addEventListener('langchange', () => {
   if (fb) fb.auth.languageCode = uiLang();
   renderAccountButton();
   applyI18n($('login-dialog'));
-  if (user && !$('profile-view').classList.contains('hidden')) showProfile();
+  if (user && $('login-dialog').open && !$('profile-view').classList.contains('hidden')) showProfile();
   if ($('ranking-dialog').open) showBoard(board);
 });
 renderAccountButton();
