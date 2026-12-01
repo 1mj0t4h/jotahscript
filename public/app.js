@@ -298,6 +298,7 @@ function placeCaret() {
   const prev = lineEl.previousElementSibling;
   const top = prev && prev.classList.contains('line') ? prev.offsetTop : lineEl.offsetTop;
   $('lines').style.transform = `translateY(${-top}px)`;
+  if (state.waiting) showWaitHint();
 }
 
 function tick() {
@@ -518,7 +519,8 @@ function loadPlayer(videoId) {
             if (player.getPlaybackRate() !== getSpeed()) applySpeed();
           }
           if (e.data === YT.PlayerState.PAUSED) {
-            setStatus(state.waiting ? (voiceOn ? 'Esperando a que digas o escribas la palabra…' : 'Esperando a que escribas la palabra…') : 'En pausa · pulsa enter para continuar');
+            if (state.waiting) showWaitHint();
+            else setStatus('En pausa · pulsa enter para continuar');
           }
           if (e.data === YT.PlayerState.ENDED) {
             if (state.current >= state.words.length) finish();
@@ -556,6 +558,22 @@ function applySpeed() {
   const speed = getSpeed();
   if (playerReady) player.setPlaybackRate(speed);
   $('speed').textContent = `${Math.round(speed * 100)}%`;
+}
+
+// Tells a stuck player exactly what is missing: the rest of the word or the space after it.
+function showWaitHint() {
+  const w = state.words[state.current];
+  if (!w) return;
+  const word = w.chars.join('');
+  const typedLen = [...w.typed].length;
+  if (typedLen >= w.letters.length) {
+    $('status').innerHTML = 'Te falta poner un <kbd>espacio</kbd> para escribir la próxima palabra';
+  } else if (typedLen > 0) {
+    const rest = w.letters.slice(typedLen).map((k) => w.chars[k]).join('');
+    $('status').innerHTML = `Te falta terminar <b>"${escapeHtml(word)}"</b> · faltan <b>${escapeHtml(rest)}</b>`;
+  } else {
+    $('status').innerHTML = `Te falta ${voiceOn ? 'decir o escribir' : 'escribir'} <b>"${escapeHtml(word)}"</b>`;
+  }
 }
 
 function setStatus(text) {
