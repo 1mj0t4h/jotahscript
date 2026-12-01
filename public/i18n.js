@@ -10,6 +10,7 @@ const FOOTER = {
 
 const STRINGS = {
   en: {
+    'rank.emptyTitle': 'No one here yet', 'rank.emptyText': 'Finish a song and take first place.', 'rank.howTitle': 'How points work',
     'crown.title': 'Best score this week: @{user} with {score} points',
     'edit.color': 'Avatar color', 'edit.banner': 'Banner', 'banner.doodle': 'Doodles', 'banner.waves': 'Waves', 'banner.confetti': 'Confetti', 'banner.night': 'Night', 'banner.plain': 'Plain',
     'profile.you': 'Profile', 'profile.joined': 'Joined {date}', 'profile.onlyYou': 'only you can see this', 'profile.stats': 'Statistics',
@@ -23,7 +24,7 @@ const STRINGS = {
     'res.save.setup': 'Create your profile to save your score in the ranking.',
     'rank.label': 'Ranking', 'rank.title': 'Top players',
     'rank.intro': 'The best jotahscript players. Log in and finish songs to appear here.',
-    'rank.tab.streak': 'Longest streak', 'rank.tab.songs': 'Most songs', 'rank.tab.week': 'Weekly top', 'rank.unit.week': 'pts', 'rank.allSongs': 'All songs (best score)', 'rank.song': 'Song', 'rank.resets': 'Resets in {d}d {h}h', 'rank.emptyWeek': 'No scores this week yet. Be the first!',
+    'rank.tab.streak': 'Streak', 'rank.tab.songs': 'Songs', 'rank.tab.week': 'Weekly', 'rank.unit.week': 'pts', 'rank.allSongs': 'All songs (best score)', 'rank.song': 'Song', 'rank.resets': '{d}d {h}h', 'rank.emptyWeek': 'No scores this week yet. Be the first!',
     'rank.unit.streak': 'days', 'rank.unit.songs': 'songs', 'rank.unit.score': 'pts',
     'rank.loading': 'Loading…', 'rank.empty': 'No one here yet. Be the first!', 'rank.error': 'Could not load the ranking.',
     'rank.note': 'Score (0–1000) = green letters ÷ letters in the song × time index (how long the lyrics last ÷ how long you took, max 1). Weekly scores reset every Monday.',
@@ -83,6 +84,7 @@ const STRINGS = {
     'tour.5t': 'Back to home', 'tour.5p': 'With this button, or the <b>esc</b> key, you go back to the song list.',
   },
   es: {
+    'rank.emptyTitle': 'Todavía no hay nadie', 'rank.emptyText': 'Termina una canción y quédate con el primer puesto.', 'rank.howTitle': 'Cómo se calculan los puntos',
     'crown.title': 'Mejor puntaje de la semana: @{user} con {score} puntos',
     'edit.color': 'Color del avatar', 'edit.banner': 'Banner', 'banner.doodle': 'Dibujos', 'banner.waves': 'Olas', 'banner.confetti': 'Confeti', 'banner.night': 'Noche', 'banner.plain': 'Liso',
     'profile.you': 'Perfil', 'profile.joined': 'Se unió en {date}', 'profile.onlyYou': 'solo lo ves tú', 'profile.stats': 'Estadísticas',
@@ -96,7 +98,7 @@ const STRINGS = {
     'res.save.setup': 'Crea tu perfil para guardar tu puntaje en el ranking.',
     'rank.label': 'Ranking', 'rank.title': 'Mejores jugadores',
     'rank.intro': 'Los mejores jugadores de jotahscript. Inicia sesión y termina canciones para aparecer aquí.',
-    'rank.tab.streak': 'Mayor racha', 'rank.tab.songs': 'Más canciones', 'rank.tab.week': 'Top semanal', 'rank.unit.week': 'pts', 'rank.allSongs': 'Todas las canciones (mejor puntaje)', 'rank.song': 'Canción', 'rank.resets': 'Se reinicia en {d} d {h} h', 'rank.emptyWeek': 'Todavía no hay puntajes esta semana. ¡Sé el primero!',
+    'rank.tab.streak': 'Racha', 'rank.tab.songs': 'Canciones', 'rank.tab.week': 'Semanal', 'rank.unit.week': 'pts', 'rank.allSongs': 'Todas las canciones (mejor puntaje)', 'rank.song': 'Canción', 'rank.resets': '{d} d {h} h', 'rank.emptyWeek': 'Todavía no hay puntajes esta semana. ¡Sé el primero!',
     'rank.unit.streak': 'días', 'rank.unit.songs': 'canciones', 'rank.unit.score': 'pts',
     'rank.loading': 'Cargando…', 'rank.empty': 'Todavía no hay nadie. ¡Sé el primero!', 'rank.error': 'No se pudo cargar el ranking.',
     'rank.note': 'Puntaje (0–1000) = letras verdes ÷ letras de la canción × índice de tiempo (duración de la letra ÷ lo que tardaste, máx. 1). El top semanal se reinicia cada lunes.',
@@ -156,6 +158,7 @@ const STRINGS = {
     'tour.5t': 'Volver al inicio', 'tour.5p': 'Con este botón, o la tecla <b>esc</b>, regresas a la lista de canciones.',
   },
   pt: {
+    'rank.emptyTitle': 'Ainda não tem ninguém', 'rank.emptyText': 'Termine uma música e fique com o primeiro lugar.', 'rank.howTitle': 'Como os pontos funcionam',
     'crown.title': 'Melhor pontuação da semana: @{user} com {score} pontos',
     'edit.color': 'Cor do avatar', 'edit.banner': 'Banner', 'banner.doodle': 'Desenhos', 'banner.waves': 'Ondas', 'banner.confetti': 'Confete', 'banner.night': 'Noite', 'banner.plain': 'Liso',
     'profile.you': 'Perfil', 'profile.joined': 'Entrou em {date}', 'profile.onlyYou': 'só você vê isso', 'profile.stats': 'Estatísticas',
@@ -169,7 +172,7 @@ const STRINGS = {
     'res.save.setup': 'Crie seu perfil para salvar sua pontuação no ranking.',
     'rank.label': 'Ranking', 'rank.title': 'Melhores jogadores',
     'rank.intro': 'Os melhores jogadores do jotahscript. Entre e termine músicas para aparecer aqui.',
-    'rank.tab.streak': 'Maior sequência', 'rank.tab.songs': 'Mais músicas', 'rank.tab.week': 'Top semanal', 'rank.unit.week': 'pts', 'rank.allSongs': 'Todas as músicas (melhor pontuação)', 'rank.song': 'Música', 'rank.resets': 'Reinicia em {d} d {h} h', 'rank.emptyWeek': 'Ainda não há pontuações nesta semana. Seja o primeiro!',
+    'rank.tab.streak': 'Sequência', 'rank.tab.songs': 'Músicas', 'rank.tab.week': 'Semanal', 'rank.unit.week': 'pts', 'rank.allSongs': 'Todas as músicas (melhor pontuação)', 'rank.song': 'Música', 'rank.resets': '{d} d {h} h', 'rank.emptyWeek': 'Ainda não há pontuações nesta semana. Seja o primeiro!',
     'rank.unit.streak': 'dias', 'rank.unit.songs': 'músicas', 'rank.unit.score': 'pts',
     'rank.loading': 'Carregando…', 'rank.empty': 'Ainda não tem ninguém. Seja o primeiro!', 'rank.error': 'Não foi possível carregar o ranking.',
     'rank.note': 'Pontuação (0–1000) = letras verdes ÷ letras da música × índice de tempo (duração da letra ÷ quanto você levou, máx. 1). O top semanal reinicia toda segunda-feira.',

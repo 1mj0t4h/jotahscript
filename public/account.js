@@ -437,20 +437,18 @@ async function fillSongSelect() {
 
 async function showBoard(name) {
   board = name;
-  $('week-song').addEventListener('change', () => showBoard('week'));
-document.querySelectorAll('.rank-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.board === name));
+  document.querySelectorAll('.rank-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.board === name));
   const weekly = name === 'week';
   $('week-bar').classList.toggle('hidden', !weekly);
   const list = $('ranking-list');
-  if (!firebaseConfig) { list.innerHTML = `<li class="rank-empty">${t('login.notReady')}</li>`; return; }
-  list.innerHTML = `<li class="rank-empty">${t('rank.loading')}</li>`;
+  if (!firebaseConfig) { list.innerHTML = emptyBoard(t('login.notReady'), ''); return; }
+  list.innerHTML = loadingBoard();
   try {
     const sdk = await ready;
     let q;
     let value;
-    let unit = t(`rank.unit.${name}`);
     if (weekly) {
-      $('week-reset').textContent = resetText();
+      $('week-reset').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>${escapeHtml(resetText())}`;
       await fillSongSelect();
       const song = $('week-song').value;
       const field = song ? new sdk.FieldPath('scores', song) : 'best';
@@ -465,17 +463,35 @@ document.querySelectorAll('.rank-tab').forEach((b) => b.setAttribute('aria-selec
     showBoard.key = key;
     const rows = (await sdk.getDocs(q)).docs.filter((d) => d.data().username);
     if (showBoard.key !== key || board !== name) return;
-    if (!rows.length) { list.innerHTML = `<li class="rank-empty">${t(weekly ? 'rank.emptyWeek' : 'rank.empty')}</li>`; return; }
-    list.innerHTML = rows.map((docSnap, i) => {
-      const p = docSnap.data();
-      const me = user && docSnap.id === user.uid;
-      const avatar = avatarHtml(p, docSnap.id);
-      return `<li class="rank-row${me ? ' me' : ''}"><span class="rank-n">${i + 1}</span>${avatar}<span class="rank-name">${escapeHtml(p.name || '?')}${p.username ? `<small>@${escapeHtml(p.username)}</small>` : ''}</span><b class="rank-value">${value(p) ?? 0}</b><span class="rank-unit">${unit}</span></li>`;
+    if (!rows.length) { list.innerHTML = emptyBoard(t('rank.emptyTitle'), t('rank.emptyText')); return; }
+    const unit = t(`rank.unit.${name}`);
+    const players = rows.map((d) => ({ id: d.id, p: d.data(), v: value(d.data()) ?? 0, me: !!user && d.id === user.uid }));
+    const podium = [players[1], players[0], players[2]].map((x, i) => {
+      if (!x) return '<div class="podium-spot empty"></div>';
+      const place = [2, 1, 3][i];
+      return `<div class="podium-spot place-${place}${x.me ? ' me' : ''}">
+        ${place === 1 ? '<svg class="podium-crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>' : ''}
+        ${avatarHtml(x.p, x.id)}
+        <span class="podium-name">${escapeHtml(x.p.name || '?')}</span>
+        <span class="podium-user">@${escapeHtml(x.p.username)}</span>
+        <span class="podium-step"><b>${x.v}</b><small>${unit}</small><i>${place}</i></span>
+      </div>`;
     }).join('');
+    const rest = players.slice(3).map((x, i) => `<li class="rank-row${x.me ? ' me' : ''}"><span class="rank-n">${i + 4}</span>${avatarHtml(x.p, x.id)}<span class="rank-name">${escapeHtml(x.p.name || '?')}<small>@${escapeHtml(x.p.username)}</small></span><b class="rank-value">${x.v}<small>${unit}</small></b></li>`).join('');
+    list.innerHTML = `<div class="podium">${podium}</div>${rest ? `<ol class="rank-list">${rest}</ol>` : ''}`;
   } catch (err) {
-    list.innerHTML = `<li class="rank-empty">${t('rank.error')}</li>`;
+    list.innerHTML = emptyBoard(t('rank.error'), '');
     console.warn(err);
   }
+}
+
+// Nobody yet: a gray ball wondering where everyone is.
+function emptyBoard(title, text) {
+  return `<div class="rank-empty"><span class="empty-q">?</span>${blobSvg('gray')}<b>${escapeHtml(title)}</b>${text ? `<span>${escapeHtml(text)}</span>` : ''}</div>`;
+}
+
+function loadingBoard() {
+  return `<div class="podium loading">${[2, 1, 3].map((n) => `<div class="podium-spot place-${n}"><span class="sk-avatar"></span><span class="sk-line"></span><span class="podium-step"></span></div>`).join('')}</div>`;
 }
 
 function escapeHtml(s) {
@@ -486,6 +502,11 @@ function escapeHtml(s) {
 
 $('account-btn').addEventListener('click', openAccount);
 $('ranking-btn').addEventListener('click', openRanking);
+$('week-song').addEventListener('change', () => showBoard('week'));
+$('rank-info-btn').addEventListener('click', () => {
+  const open = $('rank-info').classList.toggle('hidden') === false;
+  $('rank-info-btn').setAttribute('aria-expanded', open);
+});
 $('login-google').addEventListener('click', loginWithGoogle);
 $('login-form').addEventListener('submit', sendEmailLink);
 $('logout-btn').addEventListener('click', logout);
