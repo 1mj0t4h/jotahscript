@@ -270,7 +270,7 @@ body.on-home { height: 100vh; overflow: hidden; }
 .filters #help-btn, .filters .account-btn { margin-left: 0; }
 .filters .ranking-btn { margin-left: auto; }
 .account-btn { max-width: 180px; }
-.account-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-btn .acct-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-btn.signed-in { padding-left: 4px; color: var(--text); }
 .account-btn img, .avatar-letter { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
 .avatar-letter { display: inline-flex; align-items: center; justify-content: center; background: hsl(var(--hue, 220) 55% 42%); color: #fff; font-size: 12px; font-weight: 700; }
@@ -303,7 +303,7 @@ body.on-home { height: 100vh; overflow: hidden; }
 .rank-note { margin: 0; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
 .res-save { margin: -8px 0 18px; color: var(--dim); font-size: 13px; min-height: 18px; }
 @media (max-width: 760px) {
-  .account-btn span { display: none; }
+  .account-btn .acct-name, .account-btn .skeleton-bar { display: none; }
   .account-btn.signed-in { padding-right: 4px; }
 }
 .dialog-body form { position: static; padding: 0; }
@@ -393,3 +393,9 @@ body.on-home { height: 100vh; overflow: hidden; }
 .song-row .crown b { color: #f5b800; font-weight: 700; }
 :root[data-theme="light"] .song-row .crown { color: #b7791f; background: rgba(245, 184, 0, .16); }
 @media (max-width: 760px) { .song-row .crown b, .song-row .crown span { display: none; } .song-row .crown { padding: 3px 6px; } }
+.account-btn.loading { cursor: progress; }
+.account-btn.loading.signed-in { opacity: .75; }
+.skeleton-dot, .skeleton-bar { display: inline-block; flex: none; border-radius: 999px; background: rgba(var(--fg-rgb), .14); animation: skeleton 1.2s ease-in-out infinite; }
+.skeleton-dot { width: 22px; height: 22px; border-radius: 50%; }
+.skeleton-bar { width: 64px; height: 10px; }
+@keyframes skeleton { 50% { opacity: .4; } }

@@ -15,6 +15,10 @@ let user = null;     // Firebase user
 let profile = null;  // users/{uid} document data
 let board = 'streak';
 let weekBest = 0;
+// Until Firebase says who is signed in and their profile is read, the account button shows
+// the last known name and avatar (saved on this device) or a loading placeholder, never "Login".
+const CACHE_KEY = 'jotahscript.account';
+let loading = !!firebaseConfig;
 
 const ready = firebaseConfig ? load().catch((err) => { console.warn('Firebase did not load', err); return null; }) : Promise.resolve(null);
 
@@ -56,8 +60,9 @@ async function onUser(u) {
   user = u;
   profile = null;
   weekBest = 0;
+  loading = !!u;
   renderAccountButton();
-  if (!u) return;
+  if (!u) { saveCache(null); return; }
   try {
     const snap = await fb.getDoc(fb.doc(fb.db, 'users', u.uid));
     profile = snap.exists() ? snap.data() : null;
@@ -66,24 +71,49 @@ async function onUser(u) {
   } catch (err) {
     console.warn('Could not load the player profile', err);
   }
+  loading = false;
   renderAccountButton();
+}
+
+function readCache() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch { return null; }
+}
+
+function saveCache(value) {
+  try {
+    if (value) localStorage.setItem(CACHE_KEY, JSON.stringify(value));
+    else localStorage.removeItem(CACHE_KEY);
+  } catch {}
 }
 
 function renderAccountButton() {
   const btn = $('account-btn');
+  btn.classList.toggle('loading', loading);
+  btn.setAttribute('aria-busy', loading);
+  if (loading) {
+    const cached = readCache();
+    btn.classList.toggle('signed-in', !!cached);
+    btn.innerHTML = cached
+      ? `${avatarHtml(cached, cached.uid)}<span class="acct-name">${escapeHtml(cached.name)}</span>`
+      : '<span class="skeleton-dot"></span><span class="skeleton-bar"></span>';
+    btn.title = t('rank.loading');
+    return;
+  }
   if (!user) {
     btn.classList.remove('signed-in');
-    btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>${t('login.label')}</span>`;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="acct-name">${t('login.label')}</span>`;
     btn.title = t('login.label');
     return;
   }
   const name = publicName() || t('profile.you');
+  if (profile?.username) saveCache({ uid: user.uid, name, color: colorOf(profile, user.uid) });
   btn.classList.add('signed-in');
-  btn.innerHTML = `${avatarHtml(profile, user.uid)}<span>${escapeHtml(name)}</span>`;
+  btn.innerHTML = `${avatarHtml(profile, user.uid)}<span class="acct-name">${escapeHtml(name)}</span>`;
   btn.title = name;
 }
 
 function openAccount() {
+  if (loading) return;
   if (!firebaseConfig) { showLogin(t('login.notReady'), true); return; }
   if (!user) showLogin();
   else if (!profile?.username) showEditor(true);
@@ -473,3 +503,4 @@ document.addEventListener('langchange', () => {
   if ($('ranking-dialog').open) showBoard(board);
 });
 renderAccountButton();
+ready.then((sdk) => { if (!sdk && loading) { loading = false; renderAccountButton(); } });
