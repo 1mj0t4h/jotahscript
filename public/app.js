@@ -1,5 +1,6 @@
 ﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter } from './i18n.js';
 import { loadLibrary, parseLrc } from './library.js';
+import { songScore, recordSong } from './account.js';
 
 const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -460,7 +461,32 @@ function finish() {
   $('res-wpm').textContent = s.wpm;
   $('res-acc').textContent = `${s.acc}%`;
   $('res-words').textContent = `${s.words}/${state.words.length}`;
+  const score = songScore(scoreInput());
+  $('res-score').textContent = score;
+  $('res-save').textContent = '';
   $('result').classList.remove('hidden');
+  const finished = state;
+  recordSong({ songId: song.id, score }).then((result) => {
+    if (state === finished) $('res-save').textContent = t(`res.save.${result}`);
+  });
+}
+
+// Green letters over all letters of the song, and how long the lyrics last against the time it took.
+function scoreInput() {
+  let correctLetters = 0;
+  let totalLetters = 0;
+  for (const w of state.words) {
+    const typed = [...w.typed];
+    totalLetters += w.letters.length;
+    w.letters.forEach((k, i) => { if (i < typed.length && sameLetter(typed[i], w.chars[k])) correctLetters++; });
+  }
+  const words = state.words;
+  return {
+    correctLetters,
+    totalLetters,
+    lyricsSeconds: words.length ? words[words.length - 1].time - words[0].time : 0,
+    elapsedSeconds: state.startedAt === null ? 0 : (performance.now() - state.startedAt) / 1000
+  };
 }
 
 function restart() {

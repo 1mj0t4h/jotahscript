@@ -1,0 +1,60 @@
+rules_version = '2';
+
+// One document per player: users/{uid}. Anyone can read it (the ranking is public),
+// only its owner can write it, and every write must be a believable step:
+// one more completed song at most once a minute, a streak that only grows by a day,
+// and a score between 0 and 1000.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid) && validShape() && isFresh();
+      allow update: if isOwner(uid) && validShape() && (profileOnly() || oneMoreSong());
+      allow delete: if isOwner(uid);
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function d() { return request.resource.data; }
+    function p() { return resource.data; }
+
+    function validShape() {
+      let keys = ['name', 'photo', 'streak', 'bestStreak', 'lastDay', 'songsCompleted', 'bestScore', 'bestSong', 'updatedAt'];
+      return d().keys().hasAll(keys) && d().keys().hasOnly(keys)
+        && d().name is string && d().name.size() > 0 && d().name.size() <= 40
+        && d().photo is string && d().photo.size() <= 500
+        && d().bestSong is string && d().bestSong.size() <= 120
+        && d().streak is int && d().bestStreak is int && d().lastDay is int
+        && d().songsCompleted is int && d().bestScore is int
+        && d().updatedAt is timestamp;
+    }
+
+    function isFresh() {
+      return d().streak == 0 && d().bestStreak == 0 && d().lastDay == 0
+        && d().songsCompleted == 0 && d().bestScore == 0 && d().bestSong == ''
+        && d().updatedAt == request.time;
+    }
+
+    function profileOnly() {
+      return d().diff(p()).affectedKeys().hasOnly(['name', 'photo']);
+    }
+
+    function oneMoreSong() {
+      let today = math.floor(request.time.toMillis() / 86400000);
+      return d().songsCompleted == p().songsCompleted + 1
+        && d().updatedAt == request.time
+        && request.time > p().updatedAt + duration.value(60, 's')
+        // lastDay is the player's local day number: it may differ from UTC by one day.
+        && d().lastDay >= p().lastDay && d().lastDay >= today - 1 && d().lastDay <= today + 1
+        && ((d().lastDay == p().lastDay && d().streak == p().streak)
+          || (d().lastDay == p().lastDay + 1 && d().streak == p().streak + 1)
+          || (d().lastDay > p().lastDay + 1 && d().streak == 1))
+        && ((d().streak > p().bestStreak && d().bestStreak == d().streak)
+          || (d().streak <= p().bestStreak && d().bestStreak == p().bestStreak))
+        && d().bestScore >= p().bestScore && d().bestScore <= 1000
+        && (d().bestScore == p().bestScore || d().bestSong != '');
+    }
+  }
+}

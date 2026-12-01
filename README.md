@@ -28,6 +28,16 @@ Then open http://localhost:5173.
 
 Typing ahead of the song jumps playback to the word you just finished, so you always hear it as you complete it.
 
+## Accounts and ranking
+
+Login (Google or a magic link by email), player stats and the public ranking use Firebase (project `jotahscript`).
+
+- `public/firebase-config.js` holds the public web config.
+- `firestore.rules` only lets players write their own `users/{uid}` document, one finished song at a time (at most once a minute), with a streak that grows by one day at most and a score between 0 and 1000.
+- Score of a song (0–1000) = green letters ÷ letters in the song × time index (how long the lyrics last ÷ how long it took to type them, max 1).
+
+Deploy the site to https://jotahscript.web.app and the rules with `npm run deploy` (needs `npx firebase-tools login`).
+
 ## How it works
 
 - Audio and video are played through the YouTube IFrame Player API.
