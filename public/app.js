@@ -13,6 +13,15 @@ const DEFAULT_SPEED = 0.85;
 const SPEED_KEY = 'jotahscript.speed';
 const WAIT_KEY = 'jotahscript.wait';
 
+// Phones and tablets type through a hidden input that keeps the on-screen keyboard open.
+const TOUCH = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !window.matchMedia('(pointer: fine)').matches;
+document.documentElement.classList.toggle('touch', TOUCH);
+const typeInput = $('type-input');
+const SENTINEL = '\u200b'.repeat(6);
+let lastInput = SENTINEL;
+let composing = false;
+let keyboardWanted = false;
+
 // Voice mode: speech recognition marks a word as correct when the spoken word matches it.
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const VOICE_LANGS = { english: 'en-US', spanish: 'es-ES', portuguese: 'pt-BR' };
@@ -46,6 +55,7 @@ async function showHome() {
   stopSong();
   $('panel').classList.remove('playing');
   $('result').classList.add('hidden');
+  setTouchPlay(false);
   document.body.classList.add('on-home');
   window.scrollTo(0, 0);
   const songs = await loadLibrary();
@@ -204,6 +214,7 @@ async function openSong(s) {
   song = s;
   $('result').classList.add('hidden');
   $('panel').classList.add('playing');
+  setTouchPlay(true);
   const lang = LANGUAGE_LABELS[(s.language || '').toLowerCase()] || s.language;
   $('song-title').innerHTML = `<b>${escapeHtml(s.title)}</b><span>${escapeHtml(s.artist)}</span>${lang ? `<small>(${escapeHtml(lang)})</small>` : ''}`;
   $('lines').innerHTML = '';
@@ -216,7 +227,8 @@ async function openSong(s) {
     if (!lrc) throw new Error('Lyrics not found');
     buildState(parseLrc(lrc));
     renderLines();
-    if (!isPlaying()) setStatus(t('st.start'));
+    syncTapHint();
+    if (!isPlaying()) setStatus(t(TOUCH ? 'st.startTouch' : 'st.start'));
     rafId = requestAnimationFrame(tick);
   } catch (err) {
     setStatus(t('st.notFound'));
@@ -393,18 +405,27 @@ function onKey(e) {
   if (!$('panel').classList.contains('playing')) return;
   if (e.key === 'Escape') { act('home'); return; }
   if (!state) return;
+  // Text from the on-screen keyboard arrives through the input event, so only real shortcuts count here.
+  const fromInput = e.target === typeInput;
   const shortcut = { Enter: 'play', '-': 'slower', '=': 'faster', '+': 'faster', ArrowLeft: 'back', ArrowRight: 'fwd' }[e.key];
-  if (shortcut && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); act(shortcut); return; }
+  if (shortcut && !e.ctrlKey && !e.metaKey && !e.altKey && !(fromInput && /^[-=+]$/.test(e.key))) { e.preventDefault(); act(shortcut); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'r') { e.preventDefault(); act('restart'); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); act('wait'); return; }
   if (e.ctrlKey && e.key.toLowerCase() === 'm') { e.preventDefault(); act('voice'); return; }
-  if (state.finished || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (fromInput || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Backspace' || e.key === ' ' || (e.key.length === 1 && WORD_CHAR.test(e.key))) {
+    e.preventDefault();
+    typeKey(e.key);
+  }
+}
 
+// Applies one typed key (a letter, a space or Backspace) to the lyrics.
+function typeKey(key) {
+  if (!state || state.finished) return;
   let w = state.words[state.current];
   if (!w) return;
 
-  if (e.key === 'Backspace') {
-    e.preventDefault();
+  if (key === 'Backspace') {
     if (!w.typed && state.current > 0) {
       renderWord(state.current);
       state.current--;
@@ -417,14 +438,12 @@ function onKey(e) {
     return;
   }
 
-  if (e.key === ' ') {
-    e.preventDefault();
+  if (key === ' ') {
     if (w.typed) nextWord();
     return;
   }
 
-  if (e.key.length !== 1 || !WORD_CHAR.test(e.key)) return;
-  e.preventDefault();
+  if ([...key].length !== 1 || !WORD_CHAR.test(key)) return;
   if (state.startedAt === null) state.startedAt = performance.now();
 
   if ([...w.typed].length >= w.letters.length) {
@@ -436,15 +455,97 @@ function onKey(e) {
 
   const pos = [...w.typed].length;
   state.keystrokes++;
-  if (sameLetter(e.key, w.chars[w.letters[pos]])) state.correctKeys++;
-  w.typed += e.key;
+  if (sameLetter(key, w.chars[w.letters[pos]])) state.correctKeys++;
+  w.typed += key;
   renderWord(state.current);
   placeCaret();
   const caret = $('lines').querySelector('.caret');
   caret.classList.add('typing-now');
-  clearTimeout(onKey.timer);
-  onKey.timer = setTimeout(() => caret.classList.remove('typing-now'), 500);
+  clearTimeout(typeKey.timer);
+  typeKey.timer = setTimeout(() => caret.classList.remove('typing-now'), 500);
 }
+
+// ---------- On-screen keyboard ----------
+// The hidden input always holds a few invisible characters so Backspace has something to delete;
+// each change is compared with the previous value and replayed as keys, then the field is reset.
+
+function resetTypeInput() {
+  typeInput.value = SENTINEL;
+  lastInput = SENTINEL;
+  try { typeInput.setSelectionRange(SENTINEL.length, SENTINEL.length); } catch {}
+}
+
+function replayInput() {
+  const value = typeInput.value.normalize('NFC');
+  const prev = lastInput;
+  lastInput = value;
+  let p = 0;
+  while (p < value.length && p < prev.length && value[p] === prev[p]) p++;
+  let deleted = [...prev.slice(p)];
+  const inserted = [...value.slice(p)];
+  // Keyboards that turn a double space into ". " delete the space first: keep it.
+  if (deleted.length && deleted.every((c) => /\s/.test(c)) && inserted.some((c) => /\s/.test(c))) deleted = [];
+  deleted.forEach(() => typeKey('Backspace'));
+  for (const c of inserted) {
+    if (c === '\n') act('play');
+    else if (/\s/.test(c)) typeKey(' ');
+    else typeKey(c);
+  }
+}
+
+typeInput.addEventListener('compositionstart', () => { composing = true; });
+typeInput.addEventListener('compositionend', () => { composing = false; replayInput(); resetTypeInput(); });
+typeInput.addEventListener('input', () => {
+  replayInput();
+  if (!composing) resetTypeInput();
+});
+typeInput.addEventListener('focus', () => { keyboardWanted = true; resetTypeInput(); syncTapHint(); });
+typeInput.addEventListener('blur', () => { syncTapHint(); });
+
+// Opens the keyboard. Must run inside a tap so mobile browsers allow it.
+function focusTyping() {
+  if (!TOUCH || !state || state.finished) return;
+  keyboardWanted = true;
+  typeInput.focus({ preventScroll: true });
+}
+
+function syncTapHint() {
+  const show = TOUCH && $('panel').classList.contains('playing') && !!state && !state.finished && document.activeElement !== typeInput;
+  $('tap-to-type').classList.toggle('hidden', !show);
+  $('typing').classList.toggle('kb-off', show);
+}
+
+$('tap-to-type').addEventListener('click', () => {
+  focusTyping();
+  if (playerReady && !isPlaying() && state && !state.waiting) togglePlay();
+  syncTapHint();
+});
+
+// While playing on a phone the game fills the visible area above the keyboard.
+function setTouchPlay(on) {
+  document.documentElement.classList.toggle('play-touch', TOUCH && on);
+  if (!on) {
+    keyboardWanted = false;
+    if (document.activeElement === typeInput) typeInput.blur();
+    $('controls').classList.remove('expanded');
+    $('ctl-more').setAttribute('aria-expanded', 'false');
+  }
+  syncViewport();
+  syncTapHint();
+}
+
+function syncViewport() {
+  const vv = window.visualViewport;
+  const root = document.documentElement.style;
+  root.setProperty('--vvh', `${vv ? vv.height : window.innerHeight}px`);
+  root.setProperty('--vvt', `${vv && document.documentElement.classList.contains('play-touch') ? vv.offsetTop : 0}px`);
+  if (document.documentElement.classList.contains('play-touch') && window.scrollY) window.scrollTo(0, 0);
+  if (state && $('panel').classList.contains('playing')) requestAnimationFrame(() => state && placeCaret());
+}
+window.visualViewport?.addEventListener('resize', syncViewport);
+window.visualViewport?.addEventListener('scroll', syncViewport);
+window.addEventListener('resize', syncViewport);
+syncViewport();
 
 function nextWord() {
   const done = state.current;
@@ -509,6 +610,8 @@ function finish() {
   $('res-score').textContent = score;
   $('res-save').textContent = '';
   $('result').classList.remove('hidden');
+  if (document.activeElement === typeInput) typeInput.blur();
+  syncTapHint();
   const finished = state;
   recordSong({ songId: song.id, score }).then((result) => {
     if (state === finished) $('res-save').textContent = t(`res.save.${result}`);
@@ -541,6 +644,8 @@ function restart() {
   state.words.forEach((_, i) => renderWord(i));
   placeCaret();
   if (playerReady) { player.seekTo(0, true); player.playVideo(); }
+  focusTyping();
+  syncTapHint();
 }
 
 function seek(delta) {
@@ -609,7 +714,7 @@ function loadPlayer(videoId) {
           }
           if (e.data === YT.PlayerState.PAUSED) {
             if (state.waiting) showWaitHint();
-            else setStatus(t('st.paused'));
+            else setStatus(t(TOUCH ? 'st.pausedTouch' : 'st.paused'));
           }
           if (e.data === YT.PlayerState.ENDED) {
             if (state.current >= state.words.length) finish();
@@ -675,15 +780,15 @@ function escapeHtml(s) {
 
 document.addEventListener('keydown', onKey);
 window.addEventListener('blur', () => {
-  if (!state) return;
+  if (!state || TOUCH) return;
   $('typing').classList.add('blur');
 });
 window.addEventListener('focus', () => {
   $('typing').classList.remove('blur');
   if (state && isPlaying()) setStatus('');
 });
-$('typing').addEventListener('click', () => window.focus());
-$('shield').addEventListener('click', togglePlay);
+$('typing').addEventListener('click', () => { if (TOUCH) focusTyping(); else window.focus(); });
+$('shield').addEventListener('click', () => { togglePlay(); if (keyboardWanted) focusTyping(); });
 const ACTIONS = {
   voice: () => {}, // Voice mode is not available yet.
   wait: () => toggleWaitMode(),
@@ -693,14 +798,18 @@ const ACTIONS = {
   restart: () => restart(),
   home: () => { location.hash = ''; },
   slower: () => changeSpeed(-1),
-  faster: () => changeSpeed(1)
+  faster: () => changeSpeed(1),
+  more: () => {
+    const open = $('controls').classList.toggle('expanded');
+    $('ctl-more').setAttribute('aria-expanded', String(open));
+  }
 };
 
 // Runs a control action and flashes its button green for a moment.
 function act(name) {
   ACTIONS[name]();
   const btn = $(`ctl-${name}`);
-  if (!btn || name === 'voice' || name === 'wait') return;
+  if (!btn || name === 'voice' || name === 'wait' || name === 'more') return;
   btn.classList.remove('flash');
   void btn.offsetWidth;
   btn.classList.add('flash');
@@ -721,7 +830,11 @@ $('theme-toggle').addEventListener('click', (e) => {
 
 for (const btn of document.querySelectorAll('.ctl[data-action]')) {
   btn.addEventListener('mousedown', (e) => e.preventDefault());
-  btn.addEventListener('click', () => act(btn.dataset.action));
+  btn.addEventListener('click', () => {
+    const keepKeyboard = keyboardWanted && btn.dataset.action !== 'home';
+    act(btn.dataset.action);
+    if (keepKeyboard) focusTyping();
+  });
 }
 updateWaitLabel();
 $('again').addEventListener('click', restart);
