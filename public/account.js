@@ -6,7 +6,6 @@ import { confetti } from './fx.js';
 import { COLORS, BANNERS, SOCIALS, HANDLE, colorOf, blobSvg, bannerSvg, cleanHandle, socialLinks } from './avatar.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.10.0';
-const EMAIL_KEY = 'jotahscript.loginEmail';
 const BOARDS = { streak: 'bestStreak', songs: 'songsCompleted' };
 const DAY = 86400000;
 const $ = (id) => document.getElementById(id);
@@ -43,7 +42,6 @@ async function load() {
   fb = { ...authSdk, ...store, auth: authSdk.getAuth(firebase), db: store.getFirestore(firebase) };
   fb.auth.languageCode = uiLang();
   authSdk.onAuthStateChanged(fb.auth, onUser);
-  finishEmailLink();
   return fb;
 }
 
@@ -137,9 +135,7 @@ function showView(id) {
 }
 
 function showLogin(message = '', error = false) {
-  $('login-form').classList.toggle('hidden', !firebaseConfig);
   $('login-google').classList.toggle('hidden', !firebaseConfig);
-  $('login-or').classList.toggle('hidden', !firebaseConfig);
   setLoginMsg(message, error);
   showView('login-view');
 }
@@ -472,52 +468,6 @@ async function loginWithGoogle() {
   }
 }
 
-async function sendEmailLink(e) {
-  e.preventDefault();
-  const sdk = await ready;
-  const email = $('login-email').value.trim();
-  if (!sdk || !email) return;
-  const pending = $('login-form').dataset.confirm === '1';
-  try {
-    if (pending) {
-      await sdk.signInWithEmailLink(sdk.auth, email, location.href);
-      cleanEmailLinkUrl();
-      $('login-form').dataset.confirm = '';
-      $('login-dialog').close();
-      return;
-    }
-    await sdk.sendSignInLinkToEmail(sdk.auth, email, { url: location.origin + location.pathname, handleCodeInApp: true });
-    try { localStorage.setItem(EMAIL_KEY, email); } catch {}
-    setLoginMsg(t('login.sent', { email }));
-  } catch (err) {
-    setLoginMsg(t('login.error'), true);
-    console.warn(err);
-  }
-}
-
-// Coming back from the email link: finish the login with the address saved when the link was sent.
-async function finishEmailLink() {
-  if (!fb.isSignInWithEmailLink(fb.auth, location.href)) return;
-  let email = '';
-  try { email = localStorage.getItem(EMAIL_KEY) || ''; } catch {}
-  if (!email) {
-    $('login-form').dataset.confirm = '1';
-    showLogin(t('login.confirm'));
-    return;
-  }
-  try {
-    await fb.signInWithEmailLink(fb.auth, email, location.href);
-    try { localStorage.removeItem(EMAIL_KEY); } catch {}
-  } catch (err) {
-    showLogin(t('login.error'), true);
-    console.warn(err);
-  }
-  cleanEmailLinkUrl();
-}
-
-function cleanEmailLinkUrl() {
-  history.replaceState(null, '', location.pathname + location.hash);
-}
 
 async function logout() {
   const sdk = await ready;
@@ -846,7 +796,6 @@ $('rank-info-btn').addEventListener('click', () => {
   $('rank-info-btn').setAttribute('aria-expanded', open);
 });
 $('login-google').addEventListener('click', loginWithGoogle);
-$('login-form').addEventListener('submit', sendEmailLink);
 $('logout-btn').addEventListener('click', logout);
 $('editor-view').addEventListener('submit', saveProfile);
 $('edit-btn').addEventListener('click', () => showEditor(false));
