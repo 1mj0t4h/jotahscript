@@ -222,6 +222,40 @@
     </div>
   </dialog>
 
+  <dialog id="feedback-dialog" class="add-dialog small-dialog feedback-dialog closable" aria-labelledby="fb-title">
+    <div class="dialog-body">
+      <form id="feedback-form" class="feedback-form" novalidate>
+        <header class="dialog-head">
+          <h2 id="fb-title" data-i18n="fb.title">Suggest an improvement or report a bug</h2>
+          <p id="fb-intro"></p>
+        </header>
+        <div class="fb-kinds" role="radiogroup">
+          <label><input type="radio" name="fb-kind" value="idea" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><b data-i18n="fb.idea">Suggestion</b></span></label>
+          <label><input type="radio" name="fb-kind" value="bug"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8v12M7 13H3M21 13h-4M8 9L5 6M16 9l3-3M8 18l-3 2M16 18l3 2M9 8a3 3 0 0 1 6 0"/></svg><b data-i18n="fb.bug">Bug</b></span></label>
+        </div>
+        <div class="fb-text">
+          <textarea id="fb-text" maxlength="1000" rows="5" data-i18n-attr="placeholder:fb.ph"></textarea>
+          <small id="fb-count">0/1000</small>
+        </div>
+        <p id="fb-msg" class="login-msg hidden" role="status"></p>
+        <div class="edit-actions">
+          <button id="fb-send" type="submit" data-i18n="fb.send">Send</button>
+        </div>
+      </form>
+      <form method="dialog"><button class="dialog-close" value="close" aria-label="Close" data-i18n-attr="aria-label:dlg.close">×</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="admin-dialog" class="add-dialog admin-dialog closable" aria-labelledby="admin-title">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="admin-title" data-i18n="admin.title">Player feedback</h2>
+      </header>
+      <div id="admin-body" class="admin-body"></div>
+      <form method="dialog"><button class="dialog-close" value="close" aria-label="Close" data-i18n-attr="aria-label:dlg.close">×</button></form>
+    </div>
+  </dialog>
+
   <dialog id="player-dialog" class="add-dialog small-dialog player-dialog closable" aria-label="Player">
     <div class="dialog-body">
       <div id="player-card" class="profile-view"></div>
@@ -258,9 +292,10 @@
     <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
     <div class="card result-card" role="dialog" aria-labelledby="res-title">
       <div class="res-glow" aria-hidden="true"></div>
-      <div class="res-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></div>
+      <div id="res-badge" class="res-badge" aria-hidden="true"><b class="res-place"></b><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></div>
       <h2 id="res-title" data-i18n="res.title">¡Canción terminada!</h2>
       <p id="res-song" class="res-song"></p>
+      <p id="res-rank" class="res-rank hidden"></p>
       <div class="res-stars" id="res-stars" aria-hidden="true"></div>
       <div class="res-total"><b id="res-score">0</b><span data-i18n="res.score">puntos</span></div>
       <div class="stats">
@@ -269,10 +304,16 @@
         <div><b id="res-words">0</b><span data-i18n="res.words">palabras</span></div>
       </div>
       <div id="res-save" class="res-save" role="status"></div>
+      <div class="res-rate">
+        <span data-i18n="rate.q">Did you like this song?</span>
+        <div id="res-hearts" class="res-hearts" role="radiogroup" data-i18n-attr="aria-label:rate.q"></div>
+        <small id="res-rate-msg" class="res-rate-msg"></small>
+      </div>
       <div class="actions">
         <button id="again" data-i18n="res.again">Otra vez</button>
         <button id="home-btn" class="ghost" data-i18n="res.home">Inicio</button>
       </div>
+      <button type="button" class="res-feedback-link" data-feedback data-i18n="fb.link">Suggest an improvement or report a bug</button>
     </div>
   </div>
 

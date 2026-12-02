@@ -54,6 +54,33 @@ service cloud.firestore {
 
     // Crown of each song this week: weeks/{week}/songs/{songId} = the player with its highest score.
     // It can only be taken with a higher score that is also saved on the player's weekly board.
+    // Song ratings (1-5 hearts): each player writes only their own; only the site owner can read them.
+    match /ratings/{id} {
+      allow read: if isAdmin();
+      allow create, update: if request.auth != null
+        && id == request.auth.uid + '_' + request.resource.data.song
+        && request.resource.data.keys().hasOnly(['uid', 'song', 'hearts', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.song is string && request.resource.data.song.size() > 0 && request.resource.data.song.size() <= 120
+        && request.resource.data.hearts is int && request.resource.data.hearts >= 1 && request.resource.data.hearts <= 5
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // Suggestions and bug reports: players can only send them; only the site owner can read or delete them.
+    match /feedback/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'song', 'songTitle', 'kind', 'text', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && request.resource.data.song is string && request.resource.data.song.size() <= 120
+        && request.resource.data.songTitle is string && request.resource.data.songTitle.size() <= 200
+        && request.resource.data.kind in ['idea', 'bug']
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+    }
+
     match /weeks/{week}/songs/{song} {
       allow read: if true;
       allow create, update: if request.auth != null && isThisWeek(week)
@@ -82,6 +109,11 @@ service cloud.firestore {
     }
 
     // Avatar colors players can pick (public/avatar.js).
+    // The site owner's Firebase Auth account. Only a real sign-in to that account matches; names or usernames can't fake it.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'nsAoUCeuQQTvkfIVVYZplReoloI2';
+    }
+
     function colors() {
       return ['orange', 'pink', 'purple', 'blue', 'teal', 'green', 'yellow', 'red', 'brown', 'gray'];
     }

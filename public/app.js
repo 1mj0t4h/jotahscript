@@ -1,6 +1,6 @@
 ﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter, uiLang } from './i18n.js';
 import { loadLibrary, parseLrc } from './library.js';
-import { songScore, recordSong, loadCrowns, loadSongStats, openPlayer } from './account.js';
+import { songScore, recordSong, loadCrowns, loadSongStats, openPlayer, rateSong, sendFeedback, loadAdmin, deleteFeedback, isOwner } from './account.js';
 import { blobSvg, COLORS } from './avatar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -423,6 +423,8 @@ function currentTime() {
 
 function onKey(e) {
   if (!$('panel').classList.contains('playing')) return;
+  // Typing inside an open dialog (feedback, profile...) is not for the song.
+  if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') { act('home'); return; }
   if (!state) return;
   // Text from the on-screen keyboard arrives through the input event, so only real shortcuts count here.
@@ -629,6 +631,10 @@ function finish() {
   const stars = score >= 900 ? 3 : score >= 600 ? 2 : score > 0 ? 1 : 0;
   $('res-stars').innerHTML = [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < stars ? 'on' : ''}" style="--d:${0.35 + i * 0.18}s"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`).join('');
   $('res-save').innerHTML = `<span class="res-chip wait">${escapeHtml(t('res.saving'))}</span>`;
+  $('res-badge').className = 'res-badge';
+  $('res-rank').classList.add('hidden');
+  renderHearts(0);
+  $('res-rate-msg').textContent = '';
   const result = $('result');
   result.classList.remove('hidden', 'celebrate');
   void result.offsetWidth;
@@ -664,12 +670,139 @@ function showSaveResult(r) {
     if (r.crown) chips.push(chip('gold', 'crown', t('res.crown')));
     if (r.best) chips.push(chip('gold', 'star', t('res.best')));
     if (r.streak > 1) chips.push(chip('fire', 'fire', t('res.streak', { n: r.streak })));
-    if (r.crown) confetti(3, true);
+    if (r.rank >= 1 && r.rank <= 3) {
+      $('res-badge').className = `res-badge place-${r.rank}`;
+      $('res-badge').querySelector('.res-place').textContent = r.rank;
+      confetti(3, true);
+    } else if (r.crown) confetti(3, true);
+    if (r.rank) {
+      const rank = $('res-rank');
+      rank.textContent = r.rank <= 3 ? t(`res.rank${r.rank}`) : t('res.rank', { n: r.rank });
+      rank.className = `res-rank${r.rank <= 3 ? ` top place-${r.rank}` : ''}`;
+    }
   } else {
     chips.push(chip(r.status === 'error' ? 'bad' : 'info', 'info', t(`res.save.${r.status}`)));
   }
   $('res-save').innerHTML = chips.join('');
 }
+
+// ---------- Rating the song (1-5 hearts) ----------
+const HEART = '<path d="M12 20.5s-8-4.9-8-11.2A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 8 2.9c0 6.3-8 11.2-8 11.2z"/>';
+let hearts = 0;
+
+function renderHearts(value, preview = 0) {
+  hearts = value;
+  const box = $('res-hearts');
+  if (!box.children.length) {
+    box.innerHTML = [1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" data-heart="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" aria-hidden="true">${HEART}</svg></button>`).join('');
+  }
+  const shown = preview || value;
+  for (const b of box.children) {
+    const n = Number(b.dataset.heart);
+    b.classList.toggle('on', n <= shown);
+    b.setAttribute('aria-checked', n === value);
+  }
+}
+
+renderHearts(0);
+$('res-hearts').addEventListener('mouseover', (e) => { const b = e.target.closest('[data-heart]'); if (b) renderHearts(hearts, Number(b.dataset.heart)); });
+$('res-hearts').addEventListener('mouseleave', () => renderHearts(hearts));
+$('res-hearts').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-heart]');
+  if (!b || !song) return;
+  const n = Number(b.dataset.heart);
+  renderHearts(n);
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  const r = await rateSong(song.id, n);
+  $('res-rate-msg').textContent = t(r === 'saved' ? 'rate.thanks' : r === 'guest' ? 'rate.guest' : 'rate.error');
+  $('res-rate-msg').className = `res-rate-msg ${r === 'saved' ? 'ok' : 'bad'}`;
+});
+
+// ---------- Suggestions and bug reports ----------
+function openFeedback() {
+  const title = song ? `${song.title}${song.artist ? ` · ${song.artist}` : ''}` : 'jotahscript';
+  $('fb-intro').textContent = t('fb.intro', { song: title });
+  $('fb-msg').classList.add('hidden');
+  $('fb-send').disabled = false;
+  $('fb-count').textContent = `${$('fb-text').value.length}/1000`;
+  $('feedback-dialog').showModal();
+  setTimeout(() => $('fb-text').focus(), 50);
+}
+
+function fbMessage(key, ok = false) {
+  const m = $('fb-msg');
+  m.textContent = t(key);
+  m.className = `login-msg${ok ? ' ok' : ' error'}`;
+}
+
+document.addEventListener('click', (e) => { if (e.target.closest('[data-feedback]')) openFeedback(); });
+$('fb-text').addEventListener('input', () => { $('fb-count').textContent = `${$('fb-text').value.length}/1000`; });
+$('feedback-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('fb-text').value.trim();
+  if (!text) return fbMessage('fb.empty');
+  const kind = document.querySelector('input[name="fb-kind"]:checked')?.value || 'idea';
+  $('fb-send').disabled = true;
+  const r = await sendFeedback({ songId: song?.id || '', songTitle: song ? `${song.title} · ${song.artist || ''}` : '', kind, text });
+  $('fb-send').disabled = false;
+  if (r === 'saved') {
+    $('fb-text').value = '';
+    $('fb-count').textContent = '0/1000';
+    fbMessage('fb.sent', true);
+    setTimeout(() => { if ($('feedback-dialog').open) $('feedback-dialog').close(); }, 1400);
+  } else fbMessage(`fb.${r}`);
+});
+
+// ---------- Owner panel (Ctrl + Q). The Firestore rules only let the owner's account read this. ----------
+async function openAdmin() {
+  if (!isOwner()) return;
+  const body = $('admin-body');
+  body.innerHTML = `<p class="admin-empty">${escapeHtml(t('admin.loading'))}</p>`;
+  if (!$('admin-dialog').open) $('admin-dialog').showModal();
+  let data;
+  try { data = await loadAdmin(); } catch (err) { console.warn(err); }
+  if (!data) { body.innerHTML = `<p class="admin-empty">${escapeHtml(t('admin.error'))}</p>`; return; }
+  const songs = new Map((await loadLibrary()).map((s) => [s.id, s]));
+  const bySong = new Map();
+  for (const r of data.ratings) {
+    const x = bySong.get(r.song) || { sum: 0, n: 0 };
+    x.sum += r.hearts; x.n++;
+    bySong.set(r.song, x);
+  }
+  const ratingRows = [...bySong].sort((a, b) => b[1].sum / b[1].n - a[1].sum / a[1].n).map(([id, x]) => {
+    const s = songs.get(id);
+    const avg = x.sum / x.n;
+    return `<li class="admin-rating"><span class="admin-song">${escapeHtml(s ? s.title : id)}<small>${escapeHtml(s?.artist || '')}</small></span>
+      <span class="admin-hearts">${[1, 2, 3, 4, 5].map((n) => `<svg viewBox="0 0 24 24" class="${n <= Math.round(avg) ? 'on' : ''}">${HEART}</svg>`).join('')}</span>
+      <b>${avg.toFixed(1)}</b><small>${escapeHtml(t('admin.votes', { n: x.n }))}</small></li>`;
+  }).join('');
+  const date = (ts) => (ts?.toDate ? ts.toDate() : null)?.toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' }) || '';
+  const fbRows = data.feedback.map((f) => `<li class="admin-fb" data-id="${escapeHtml(f.id)}">
+      <div class="admin-fb-head"><span class="admin-kind ${f.kind}">${escapeHtml(t(`fb.${f.kind}`))}</span><b>@${escapeHtml(f.username)}</b><span class="admin-date">${escapeHtml(date(f.createdAt))}</span>
+        <button type="button" class="admin-del" data-del="${escapeHtml(f.id)}" title="${escapeHtml(t('admin.delete'))}" aria-label="${escapeHtml(t('admin.delete'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>
+      ${f.songTitle ? `<div class="admin-fb-song">${escapeHtml(f.songTitle)}</div>` : ''}
+      <p>${escapeHtml(f.text)}</p></li>`).join('');
+  body.innerHTML = `
+    <section><h3>${escapeHtml(t('admin.feedback'))} <span class="admin-count">${data.feedback.length}</span></h3>
+      ${fbRows ? `<ul class="admin-list">${fbRows}</ul>` : `<p class="admin-empty">${escapeHtml(t('admin.empty'))}</p>`}</section>
+    <section><h3>${escapeHtml(t('admin.ratings'))} <span class="admin-count">${data.ratings.length}</span></h3>
+      ${ratingRows ? `<ul class="admin-list">${ratingRows}</ul>` : `<p class="admin-empty">${escapeHtml(t('admin.empty'))}</p>`}</section>`;
+}
+
+$('admin-body').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del]');
+  if (!b) return;
+  b.disabled = true;
+  try { await deleteFeedback(b.dataset.del); b.closest('.admin-fb').remove(); } catch (err) { console.warn(err); b.disabled = false; }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'q' && isOwner()) {
+    e.preventDefault();
+    e.stopPropagation();
+    openAdmin();
+  }
+}, true);
 
 // Animates the score from 0 up to its value.
 function countUp(el, value) {

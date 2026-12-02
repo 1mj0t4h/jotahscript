@@ -170,6 +170,67 @@ function statsHtml(p, week) {
   ].map((c) => `<div class="stat-card stat-${c.icon}${c.icon === 'streak' && !streak ? ' off' : ''}"><span class="stat-icon">${ICONS[c.icon]}</span><span class="stat-text"><b>${c.value}</b><span>${escapeHtml(c.label)}</span>${c.extra ? `<small>${escapeHtml(c.extra)}</small>` : ''}</span></div>`).join('');
 }
 
+// ---------- Song ratings, feedback and the owner's panel ----------
+
+// The site owner's Firebase Auth account. The Firestore rules only let this account read feedback.
+const OWNER_UID = 'nsAoUCeuQQTvkfIVVYZplReoloI2';
+export const isOwner = () => !!user && user.uid === OWNER_UID;
+export const isSignedIn = () => !!user && !!profile?.username;
+
+export async function rateSong(songId, hearts) {
+  const sdk = await ready;
+  if (!sdk || !user) return 'guest';
+  const song = String(songId).slice(0, 120);
+  try {
+    await sdk.setDoc(sdk.doc(sdk.db, 'ratings', `${user.uid}_${song}`), { uid: user.uid, song, hearts, updatedAt: sdk.serverTimestamp() });
+    return 'saved';
+  } catch (err) {
+    console.warn('Could not save the rating', err);
+    return 'error';
+  }
+}
+
+export async function sendFeedback({ songId, songTitle, kind, text }) {
+  const sdk = await ready;
+  if (!sdk || !user) return 'guest';
+  if (!profile?.username) return 'setup';
+  try {
+    await sdk.addDoc(sdk.collection(sdk.db, 'feedback'), {
+      uid: user.uid,
+      username: profile.username,
+      song: String(songId || '').slice(0, 120),
+      songTitle: String(songTitle || '').slice(0, 200),
+      kind: kind === 'bug' ? 'bug' : 'idea',
+      text: String(text).trim().slice(0, 1000),
+      createdAt: sdk.serverTimestamp()
+    });
+    return 'saved';
+  } catch (err) {
+    console.warn('Could not send the feedback', err);
+    return 'error';
+  }
+}
+
+/** Everything players sent, for the owner only (the rules reject anyone else). */
+export async function loadAdmin() {
+  const sdk = await ready;
+  if (!sdk || !isOwner()) return null;
+  const [fb, ratings] = await Promise.all([
+    sdk.getDocs(sdk.query(sdk.collection(sdk.db, 'feedback'), sdk.orderBy('createdAt', 'desc'), sdk.limit(200))),
+    sdk.getDocs(sdk.query(sdk.collection(sdk.db, 'ratings'), sdk.limit(1000)))
+  ]);
+  return {
+    feedback: fb.docs.map((d) => ({ id: d.id, ...d.data() })),
+    ratings: ratings.docs.map((d) => d.data())
+  };
+}
+
+export async function deleteFeedback(id) {
+  const sdk = await ready;
+  if (!sdk || !isOwner()) return;
+  await sdk.deleteDoc(sdk.doc(sdk.db, 'feedback', id));
+}
+
 // ---------- Public profile of any player ----------
 
 /** Opens a read-only profile card for a player (from the ranking, the podium or a song's crown). */
@@ -428,7 +489,7 @@ export async function recordSong({ songId, score }) {
   const sdk = await ready;
   if (!sdk || !user) return { status: 'guest' };
   if (!profile?.username) return { status: 'setup' };
-  const extra = { crown: false, best: false, first: false, streak: 0 };
+  const extra = { crown: false, best: false, first: false, streak: 0, rank: 0, weekScore: score };
   const ref = sdk.doc(sdk.db, 'users', user.uid);
   const weekRef = sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'players', user.uid);
   const song = String(songId).slice(0, 120);
@@ -448,6 +509,7 @@ export async function recordSong({ songId, score }) {
       // This week's board: the best score of each song, reset every Monday (UTC).
       const w = weekSnap.exists() ? weekSnap.data() : null;
       const old = w?.scores?.[song] ?? -1;
+      extra.weekScore = Math.max(old, score);
       if (score > old) {
         const best = Math.max(w?.best ?? 0, score);
         tx.set(weekRef, {
@@ -499,6 +561,14 @@ export async function recordSong({ songId, score }) {
     });
     profile = next;
     weekBest = Math.max(weekBest, score);
+    // Position on this song's board this week: how many players have a higher score, plus one.
+    try {
+      const field = new sdk.FieldPath('scores', song);
+      const above = await sdk.getDocs(sdk.query(sdk.collection(sdk.db, 'weeks', String(weekNumber()), 'players'), sdk.where(field, '>', extra.weekScore), sdk.limit(100)));
+      extra.rank = above.size + 1;
+    } catch (err) {
+      console.warn('Could not load the song position', err);
+    }
     return { status: 'saved', ...extra };
   } catch (err) {
     console.warn('Could not save the song result', err);
