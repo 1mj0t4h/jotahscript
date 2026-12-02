@@ -636,10 +636,12 @@ export async function recordSong({ songId, result }) {
         }
       }
       extra.first = !playSnap.exists();
+      const play = { color: colorOf(p, user.uid), wpm: run.wpm, secs: run.secs, pace: score };
+      if (playSnap.exists() && score > (playSnap.data().pace ?? -1)) tx.set(playRef, play);
       if (!playSnap.exists()) {
-        const color = colorOf(p, user.uid);
+        const color = play.color;
         const stat = statSnap.exists() ? statSnap.data() : { players: 0, faces: [] };
-        tx.set(playRef, { color });
+        tx.set(playRef, play);
         tx.set(statRef, { players: stat.players + 1, faces: [color, ...(stat.faces || [])].slice(0, 3) });
       }
       const today = localDay();
@@ -794,10 +796,12 @@ async function playedBefore(sdk, song) {
   try {
     const snap = await sdk.getDocs(sdk.query(sdk.collection(sdk.db, 'plays', song, 'players'), sdk.limit(10)));
     if (snap.empty) return '';
-    const users = await Promise.all(snap.docs.map((d) => sdk.getDoc(sdk.doc(sdk.db, 'users', d.id))));
-    const rows = users.filter((u) => u.exists() && u.data().username).map((u) => {
+    const plays = snap.docs.map((d) => ({ id: d.id, run: d.data() })).sort((a, b) => (b.run.pace ?? -1) - (a.run.pace ?? -1));
+    const users = await Promise.all(plays.map((x) => sdk.getDoc(sdk.doc(sdk.db, 'users', x.id))));
+    const rows = users.map((u, i) => ({ u, run: plays[i].run })).filter(({ u }) => u.exists() && u.data().username).map(({ u, run }, i) => {
       const p = u.data();
-      return `<li class="rank-row${user && u.id === user.uid ? ' me' : ''}" data-uid="${escapeHtml(u.id)}" role="button" tabindex="0"><span class="rank-n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>${avatarHtml(p, u.id)}<span class="rank-name">${escapeHtml(p.name || '?')}<small>@${escapeHtml(p.username)}</small></span></li>`;
+      const time = run.wpm ? runText(run).replace(/^\d+ wpm \((.*)\)$/, '$1') : '';
+      return `<li class="rank-row${user && u.id === user.uid ? ' me' : ''}" data-uid="${escapeHtml(u.id)}" role="button" tabindex="0"><span class="rank-n">${run.wpm ? i + 1 : '–'}</span>${avatarHtml(p, u.id)}<span class="rank-name">${escapeHtml(p.name || '?')}<small>@${escapeHtml(p.username)}</small></span><b class="rank-value">${run.wpm ? `${run.wpm}<small>wpm (${escapeHtml(time)})</small>` : `<small>${escapeHtml(t('rank.noTime'))}</small>`}</b></li>`;
     }).join('');
     if (!rows) return '';
     return `<div class="played-before"><p><b>${escapeHtml(t('rank.noneWeek'))}</b>${escapeHtml(t('rank.playedBefore'))}</p><ol class="rank-list">${rows}</ol></div>`;

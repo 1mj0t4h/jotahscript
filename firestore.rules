@@ -32,11 +32,13 @@ service cloud.firestore {
     // Who finished each song (all time): plays/{song}/players/{uid}, one per player, and
     // songStats/{song} = { players: count, faces: up to 3 latest avatar colors }.
     // The counter only moves by one, together with a new player's first play doc.
+    // Who finished each song, with their best run ever (wpm, seconds, pace) for when the week is empty.
     match /plays/{song}/players/{uid} {
       allow read: if true;
       allow delete: if isOwner(uid);
-      allow create: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['color']) && request.resource.data.color in colors()
+      allow update: if isOwner(uid) && validPlay()
+        && request.resource.data.pace > resource.data.get('pace', -1);
+      allow create: if isOwner(uid) && validPlay()
         && getAfter(/databases/$(database)/documents/songStats/$(song)).data.players
           == (exists(/databases/$(database)/documents/songStats/$(song))
             ? get(/databases/$(database)/documents/songStats/$(song)).data.players : 0) + 1;
@@ -149,6 +151,14 @@ service cloud.firestore {
     // The site owner's Firebase Auth account. Only a real sign-in to that account matches; names or usernames can't fake it.
     function isAdmin() {
       return request.auth != null && request.auth.uid == 'nsAoUCeuQQTvkfIVVYZplReoloI2';
+    }
+
+    function validPlay() {
+      let r = request.resource.data;
+      return r.keys().hasOnly(['color', 'wpm', 'secs', 'pace']) && r.color in colors()
+        && (!('wpm' in r) || (r.wpm is int && r.wpm >= 0 && r.wpm <= 1000
+          && r.secs is int && r.secs > 0 && r.secs <= 14400
+          && r.pace is int && r.pace >= 0 && r.pace <= 10000));
     }
 
     function colors() {
