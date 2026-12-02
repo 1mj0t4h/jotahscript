@@ -1031,3 +1031,19 @@ html.play-touch .ctl svg { width: 19px; height: 19px; }
 .danger-solid { background: #ef4444; color: #fff; }
 .danger-solid:disabled { opacity: .4; cursor: not-allowed; }
 .delete-form .edit-actions button { padding: 9px 16px; }
+
+/* Terms: two columns so everything fits without scrolling */
+.terms-dialog { width: min(940px, calc(100vw - 32px)); }
+.terms-dialog .dialog-body { padding: 22px 24px; }
+.terms-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; padding-right: 20px; }
+.terms-item { gap: 12px; padding: 10px; }
+.terms-icon { width: 32px; height: 32px; }
+.terms-icon svg { width: 16px; height: 16px; }
+.terms-item h3 { font-size: 13.5px; margin-bottom: 2px; }
+.terms-item p { font-size: 12.5px; line-height: 1.5; }
+.terms-item:last-child { grid-column: 1 / -1; }
+@media (max-width: 720px) { .terms-list { grid-template-columns: 1fr; padding-right: 0; } }
+
+/* Delete account sits bottom-left, away from Save */
+.editor-view .edit-actions .danger-btn { order: -1; margin: 0 auto 0 0; }
+@media (max-width: 760px) { .editor-view .edit-actions .danger-btn { order: 3; flex-basis: 100%; margin: 4px 0 0; } }
