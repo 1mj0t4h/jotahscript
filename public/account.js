@@ -801,7 +801,7 @@ async function playedBefore(sdk, song) {
     const rows = users.map((u, i) => ({ u, run: plays[i].run })).filter(({ u }) => u.exists() && u.data().username).map(({ u, run }, i) => {
       const p = u.data();
       const time = run.wpm ? runText(run).replace(/^\d+ wpm \((.*)\)$/, '$1') : '';
-      return `<li class="rank-row${user && u.id === user.uid ? ' me' : ''}" data-uid="${escapeHtml(u.id)}" role="button" tabindex="0"><span class="rank-n">${run.wpm ? i + 1 : '–'}</span>${avatarHtml(p, u.id)}<span class="rank-name">${escapeHtml(p.name || '?')}<small>@${escapeHtml(p.username)}</small></span><b class="rank-value">${run.wpm ? `${run.wpm}<small>wpm (${escapeHtml(time)})</small>` : `<small>${escapeHtml(t('rank.noTime'))}</small>`}</b></li>`;
+      return `<li class="rank-row${user && u.id === user.uid ? ' me' : ''}" data-uid="${escapeHtml(u.id)}" role="button" tabindex="0"><span class="rank-n">${!run.wpm ? '–' : i < 3 ? `<svg class="mini-crown place-${i + 1}" viewBox="0 0 24 24" aria-label="${i + 1}"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>` : i + 1}</span>${avatarHtml(p, u.id)}<span class="rank-name">${escapeHtml(p.name || '?')}<small>@${escapeHtml(p.username)}</small></span><b class="rank-value">${run.wpm ? `${run.wpm}<small>wpm (${escapeHtml(time)})</small>` : `<small>${escapeHtml(t('rank.noTime'))}</small>`}</b></li>`;
     }).join('');
     if (!rows) return '';
     return `<div class="played-before"><p><b>${escapeHtml(t('rank.noneWeek'))}</b>${escapeHtml(t('rank.playedBefore'))}</p><ol class="rank-list">${rows}</ol></div>`;
