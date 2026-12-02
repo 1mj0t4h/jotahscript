@@ -172,7 +172,7 @@ service cloud.firestore {
     }
 
     function validBoard() {
-      let keys = ['name', 'username', 'photo', 'scores', 'runs', 'lastSong', 'best', 'bestSong', 'updatedAt'];
+      let keys = ['name', 'username', 'photo', 'scores', 'runs', 'top', 'lastSong', 'best', 'bestSong', 'updatedAt'];
       let run = w().runs[w().lastSong];
       return w().keys().hasAll(keys) && w().keys().hasOnly(keys.concat(['color']))
         && w().get('color', 'orange') in colors()
@@ -186,6 +186,10 @@ service cloud.firestore {
         && run is map && run.keys().hasOnly(['wpm', 'secs'])
         && run.wpm is int && run.wpm >= 0 && run.wpm <= 1000
         && run.secs is int && run.secs > 0 && run.secs <= 14400
+        // top = the week's fastest run across songs: one of the saved runs, at least as fast as this one.
+        && w().top is map && w().top.keys().hasOnly(['song', 'wpm', 'secs']) && w().top.song in w().runs
+        && w().top.wpm == w().runs[w().top.song].wpm && w().top.secs == w().runs[w().top.song].secs
+        && w().top.wpm >= run.wpm
         && w().best is int && w().bestSong is string
         && w().updatedAt == request.time;
     }

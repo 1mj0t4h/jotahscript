@@ -158,7 +158,7 @@ async function showProfile() {
   try {
     const snap = await fb.getDoc(fb.doc(fb.db, BOARD, String(weekNumber()), 'players', user.uid));
     const d = snap.exists() ? snap.data() : null;
-    const best = d ? d.runs?.[d.bestSong]?.wpm || 0 : 0;
+    const best = d ? d.top?.wpm || d.runs?.[d.bestSong]?.wpm || 0 : 0;
     if (best !== weekBest) { weekBest = best; if ($('login-dialog').open && !$('profile-view').classList.contains('hidden')) showProfile(); }
   } catch {}
 }
@@ -340,7 +340,7 @@ export async function openPlayer(uid) {
     if (!snap.exists()) throw new Error('No player');
     const p = snap.data();
     const wd = weekSnap.exists() ? weekSnap.data() : null;
-    const week = wd ? wd.runs?.[wd.bestSong]?.wpm || 0 : 0;
+    const week = wd ? wd.top?.wpm || wd.runs?.[wd.bestSong]?.wpm || 0 : 0;
     const color = colorOf(p, uid);
     card.innerHTML = `
       <div class="profile-backdrop" aria-hidden="true">${bannerSvg(p.banner || 'doodle', color, `${uid}:bg`, 640)}</div>
@@ -567,13 +567,17 @@ export async function recordSong({ songId, result }) {
       extra.weekScore = Math.max(old, score);
       if (score > old) {
         const best = Math.max(w?.best ?? 0, score);
+        const runs = { ...(w?.runs || {}), [song]: run };
+        // The fastest run of the week across all songs, for the "All songs" board.
+        const topSong = Object.keys(runs).reduce((a, b) => (runs[b].wpm > runs[a].wpm ? b : a), song);
         tx.set(weekRef, {
           name: p.name,
           username: p.username,
           photo: '',
           color: colorOf(p, user.uid),
           scores: { ...(w?.scores || {}), [song]: score },
-          runs: { ...(w?.runs || {}), [song]: run },
+          runs,
+          top: { song: topSong, wpm: runs[topSong].wpm, secs: runs[topSong].secs },
           lastSong: song,
           best,
           bestSong: best === score ? song : w.bestSong,
@@ -696,10 +700,10 @@ async function showBoard(name) {
       $('week-reset').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>${escapeHtml(resetText())}`;
       await fillSongSelect();
       const song = weekSong;
-      const field = song ? new sdk.FieldPath('scores', song) : 'best';
+      const field = song ? new sdk.FieldPath('scores', song) : new sdk.FieldPath('top', 'wpm');
       q = sdk.query(sdk.collection(sdk.db, BOARD, String(weekNumber()), 'players'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
       value = (p) => {
-        const run = p.runs?.[song || p.bestSong];
+        const run = song ? p.runs?.[song] : p.top;
         return { big: run?.wpm ?? 0, small: run ? runText(run).replace(/^\d+ /, '') : '' };
       };
     } else {
