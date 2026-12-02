@@ -601,19 +601,124 @@ function finish() {
   if (state.finished) return;
   state.finished = true;
   const s = stats();
+  const score = songScore(scoreInput());
   $('res-wpm').textContent = s.wpm;
   $('res-acc').textContent = `${s.acc}%`;
   $('res-words').textContent = `${s.words}/${state.words.length}`;
-  const score = songScore(scoreInput());
-  $('res-score').textContent = score;
-  $('res-save').textContent = '';
-  $('result').classList.remove('hidden');
+  $('res-song').innerHTML = `${escapeHtml(song.title)}${song.artist ? ` <span>· ${escapeHtml(song.artist)}</span>` : ''}`;
+  const stars = score >= 900 ? 3 : score >= 600 ? 2 : score > 0 ? 1 : 0;
+  $('res-stars').innerHTML = [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < stars ? 'on' : ''}" style="--d:${0.35 + i * 0.18}s"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`).join('');
+  $('res-save').innerHTML = `<span class="res-chip wait">${escapeHtml(t('res.saving'))}</span>`;
+  const result = $('result');
+  result.classList.remove('hidden', 'celebrate');
+  void result.offsetWidth;
+  result.classList.add('celebrate');
+  countUp($('res-score'), score);
+  if (score > 0) confetti(stars);
   if (document.activeElement === typeInput) typeInput.blur();
   syncTapHint();
   const finished = state;
-  recordSong({ songId: song.id, score }).then((result) => {
-    if (state === finished) $('res-save').textContent = t(`res.save.${result}`);
+  recordSong({ songId: song.id, score }).then((r) => {
+    if (state !== finished) return;
+    showSaveResult(r);
+    if (r.status === 'saved') { showCrowns(); showPlayers(); }
   });
+}
+
+const ICON = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor" stroke="none"/>',
+  fire: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5.5 1-8.5z"/>',
+  star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/>'
+};
+
+function chip(kind, icon, text) {
+  return `<span class="res-chip ${kind}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg>${escapeHtml(text)}</span>`;
+}
+
+function showSaveResult(r) {
+  const chips = [];
+  if (r.status === 'saved') {
+    chips.push(chip('ok', 'check', t('res.save.saved')));
+    if (r.crown) chips.push(chip('gold', 'crown', t('res.crown')));
+    if (r.best) chips.push(chip('gold', 'star', t('res.best')));
+    if (r.streak > 1) chips.push(chip('fire', 'fire', t('res.streak', { n: r.streak })));
+    if (r.crown) confetti(3, true);
+  } else {
+    chips.push(chip(r.status === 'error' ? 'bad' : 'info', 'info', t(`res.save.${r.status}`)));
+  }
+  $('res-save').innerHTML = chips.join('');
+}
+
+// Animates the score from 0 up to its value.
+function countUp(el, value) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !value) { el.textContent = value; return; }
+  const start = performance.now();
+  const ms = 1100;
+  const step = (now) => {
+    const k = Math.min(1, (now - start) / ms);
+    el.textContent = Math.round(value * (1 - Math.pow(1 - k, 3)));
+    if (k < 1 && !$('result').classList.contains('hidden')) requestAnimationFrame(step);
+    else el.textContent = value;
+  };
+  requestAnimationFrame(step);
+}
+
+// A short burst of confetti behind the result card.
+let confettiRun = 0;
+function confetti(level = 2, gold = false) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const canvas = $('confetti');
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const colors = gold ? ['#f5b800', '#ffd84d', '#fff3b0', '#ffffff'] : Object.values(COLORS);
+  const pieces = [];
+  const count = 50 + level * 40;
+  for (let i = 0; i < count; i++) {
+    const fromLeft = i % 2 === 0;
+    pieces.push({
+      x: fromLeft ? -10 : innerWidth + 10,
+      y: innerHeight * (0.55 + Math.random() * 0.35),
+      vx: (fromLeft ? 1 : -1) * (4 + Math.random() * 9),
+      vy: -(9 + Math.random() * 10),
+      r: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.3,
+      w: 6 + Math.random() * 6,
+      h: 3 + Math.random() * 4,
+      c: colors[Math.floor(Math.random() * colors.length)],
+      round: Math.random() < 0.3
+    });
+  }
+  const run = ++confettiRun;
+  const start = performance.now();
+  const frame = (now) => {
+    if (run !== confettiRun) return;
+    const age = now - start;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of pieces) {
+      p.vy += 0.32;
+      p.vx *= 0.985;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.r += p.vr;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 2200) / 800);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.r);
+      ctx.fillStyle = p.c;
+      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.h, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (age < 3000 && !$('result').classList.contains('hidden')) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, innerWidth, innerHeight);
+  };
+  requestAnimationFrame(frame);
 }
 
 // Green letters over all letters of the song, and how long the lyrics last against the time it took.

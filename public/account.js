@@ -2,7 +2,7 @@
 import { t, applyI18n, uiLang } from './i18n.js';
 import { firebaseConfig } from './firebase-config.js';
 import { loadLibrary } from './library.js';
-import { COLORS, BANNERS, SOCIALS, colorOf, blobSvg, bannerSvg, cleanHandle, socialLinks } from './avatar.js';
+import { COLORS, BANNERS, SOCIALS, HANDLE, colorOf, blobSvg, bannerSvg, cleanHandle, socialLinks } from './avatar.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.10.0';
 const EMAIL_KEY = 'jotahscript.loginEmail';
@@ -417,10 +417,18 @@ export async function loadSongStats() {
 }
 
 /** Saves a finished song for the signed-in player. Returns 'saved', 'guest' or 'error'. */
+// Keeps only the networks the site supports, so an old saved field never blocks a save.
+function cleanSocials(socials) {
+  if (!socials || typeof socials !== 'object') return undefined;
+  return Object.fromEntries(Object.entries(socials).filter(([k, v]) => SOCIALS[k] && typeof v === 'string' && HANDLE.test(v)));
+}
+
+/** Saves a finished song. Returns { status: 'saved' | 'guest' | 'setup' | 'error', crown, best, streak, first }. */
 export async function recordSong({ songId, score }) {
   const sdk = await ready;
-  if (!sdk || !user) return 'guest';
-  if (!profile?.username) return 'setup';
+  if (!sdk || !user) return { status: 'guest' };
+  if (!profile?.username) return { status: 'setup' };
+  const extra = { crown: false, best: false, first: false, streak: 0 };
   const ref = sdk.doc(sdk.db, 'users', user.uid);
   const weekRef = sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'players', user.uid);
   const song = String(songId).slice(0, 120);
@@ -455,9 +463,11 @@ export async function recordSong({ songId, score }) {
         });
         // The song's crown: whoever has its highest score this week.
         if (score > (crownSnap.exists() ? crownSnap.data().score : -1)) {
+          extra.crown = !crownSnap.exists() || crownSnap.data().uid !== user.uid;
           tx.set(crownRef, { uid: user.uid, username: p.username, color: colorOf(p, user.uid), score });
         }
       }
+      extra.first = !playSnap.exists();
       if (!playSnap.exists()) {
         const color = colorOf(p, user.uid);
         const stat = statSnap.exists() ? statSnap.data() : { players: 0, faces: [] };
@@ -470,8 +480,12 @@ export async function recordSong({ songId, score }) {
       else if (today === p.lastDay + 1) streak = p.streak + 1;
       else streak = 1;
       const better = score > p.bestScore;
+      extra.best = better;
+      extra.streak = streak;
+      const socials = cleanSocials(p.socials);
       const data = {
         ...p,
+        ...(socials ? { socials } : {}),
         streak,
         bestStreak: Math.max(p.bestStreak, streak),
         lastDay: Math.max(today, p.lastDay),
@@ -485,10 +499,10 @@ export async function recordSong({ songId, score }) {
     });
     profile = next;
     weekBest = Math.max(weekBest, score);
-    return 'saved';
+    return { status: 'saved', ...extra };
   } catch (err) {
     console.warn('Could not save the song result', err);
-    return 'error';
+    return { status: 'error' };
   }
 }
 
