@@ -233,6 +233,7 @@ function syncFlags() {
     f.setAttribute('aria-pressed', on);
   }
 }
+document.addEventListener('accountdeleted', () => { lastStats = null; lastCrowns = null; if (!$('panel').classList.contains('playing')) showHome(); });
 document.addEventListener('langchange', () => {
   syncFlags();
   if (!$('panel').classList.contains('playing')) showHome();

@@ -25,7 +25,8 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == name;
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != name;
+        && (!existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+          || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != name);
     }
 
     // Who finished each song (all time): plays/{song}/players/{uid}, one per player, and
@@ -33,6 +34,7 @@ service cloud.firestore {
     // The counter only moves by one, together with a new player's first play doc.
     match /plays/{song}/players/{uid} {
       allow read: if true;
+      allow delete: if isOwner(uid);
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['color']) && request.resource.data.color in colors()
         && getAfter(/databases/$(database)/documents/songStats/$(song)).data.players
@@ -56,7 +58,7 @@ service cloud.firestore {
     // It can only be taken with a higher score that is also saved on the player's weekly board.
     // Song ratings (1-5 hearts): each player writes only their own; only the site owner can read them.
     match /ratings/{id} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create, update: if request.auth != null
         && id == request.auth.uid + '_' + request.resource.data.song
         && request.resource.data.keys().hasOnly(['uid', 'song', 'hearts', 'updatedAt'])
@@ -64,12 +66,13 @@ service cloud.firestore {
         && request.resource.data.song is string && request.resource.data.song.size() > 0 && request.resource.data.song.size() <= 120
         && request.resource.data.hearts is int && request.resource.data.hearts >= 1 && request.resource.data.hearts <= 5
         && request.resource.data.updatedAt == request.time;
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
     }
 
     // Suggestions and bug reports: players can only send them; only the site owner can read or delete them.
     match /feedback/{id} {
-      allow read, delete: if isAdmin();
+      // Senders can find and delete only their own messages (when they delete their account).
+      allow read, delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['uid', 'username', 'song', 'songTitle', 'kind', 'text', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
@@ -83,6 +86,7 @@ service cloud.firestore {
 
     match /weeks/{week}/songs/{song} {
       allow read: if true;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
       allow create, update: if request.auth != null && isThisWeek(week)
         && request.resource.data.keys().hasOnly(['uid', 'username', 'color', 'score'])
         && request.resource.data.uid == request.auth.uid
@@ -97,6 +101,7 @@ service cloud.firestore {
     // {week} must be the current week (Monday 00:00 UTC), so every Monday starts a new top.
     match /weeks/{week}/players/{uid} {
       allow read: if true;
+      allow delete: if isOwner(uid);
       allow create: if isOwner(uid) && isThisWeek(week) && validWeek()
         && w().scores.keys().hasOnly([w().lastSong])
         && w().best == w().scores[w().lastSong] && w().bestSong == w().lastSong;
@@ -112,6 +117,7 @@ service cloud.firestore {
     // mistakes wins. runs[song] keeps that run's wpm and seconds to show "54 wpm (6m 30s)".
     match /boards/{week}/songs/{song} {
       allow read: if true;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
       allow create, update: if request.auth != null && isThisWeek(week)
         && request.resource.data.keys().hasOnly(['uid', 'username', 'color', 'score', 'wpm', 'secs'])
         && request.resource.data.uid == request.auth.uid
@@ -126,6 +132,7 @@ service cloud.firestore {
 
     match /boards/{week}/players/{uid} {
       allow read: if true;
+      allow delete: if isOwner(uid);
       allow create: if isOwner(uid) && isThisWeek(week) && validBoard()
         && w().scores.keys().hasOnly([w().lastSong]) && w().runs.keys().hasOnly([w().lastSong])
         && w().best == w().scores[w().lastSong] && w().bestSong == w().lastSong;

@@ -243,6 +243,88 @@ export async function deleteFeedback(id) {
   await sdk.deleteDoc(sdk.doc(sdk.db, 'feedback', id));
 }
 
+// ---------- Deleting the account ----------
+
+// First week with boards (the week of 2026-11-30); every week since then is checked when deleting.
+const FIRST_WEEK = weekNumber(Date.UTC(2026, 10, 30));
+
+function openDelete() {
+  if (!profile?.username) return;
+  $('del-label').textContent = t('del.confirm', { user: profile.username });
+  $('del-confirm').value = '';
+  $('del-confirm').placeholder = profile.username;
+  $('del-go').disabled = true;
+  $('del-msg').classList.add('hidden');
+  $('delete-dialog').showModal();
+  setTimeout(() => $('del-confirm').focus(), 50);
+}
+
+/** Removes everything stored about the player, then their sign-in account. */
+async function deleteAccount(e) {
+  e.preventDefault();
+  const sdk = await ready;
+  if (!sdk || !user || !profile?.username) return;
+  if ($('del-confirm').value.trim().replace(/^@/, '').toLowerCase() !== profile.username) return;
+  const go = $('del-go');
+  go.disabled = true;
+  go.textContent = t('del.working');
+  const showError = (key) => { const m = $('del-msg'); m.textContent = t(key); m.classList.remove('hidden'); go.textContent = t('del.go'); go.disabled = false; };
+  const uid = user.uid;
+  try {
+    const refs = [];
+    const mine = (path, field = 'uid') => sdk.getDocs(sdk.query(sdk.collection(sdk.db, ...path), sdk.where(field, '==', uid)));
+    // Weekly rows and crowns, in both the current and the older boards.
+    for (let wk = FIRST_WEEK; wk <= weekNumber(); wk++) {
+      for (const board of ['boards', 'weeks']) {
+        refs.push(sdk.doc(sdk.db, board, String(wk), 'players', uid));
+        (await mine([board, String(wk), 'songs'])).forEach((d) => refs.push(d.ref));
+      }
+    }
+    // Songs they finished (the per-song player lists).
+    const songs = new Set((await import('./library.js').then((m) => m.loadLibrary()).catch(() => [])).map((s) => s.id));
+    for (const id of songs) refs.push(sdk.doc(sdk.db, 'plays', id, 'players', uid));
+    (await mine(['ratings'])).forEach((d) => refs.push(d.ref));
+    (await mine(['feedback'])).forEach((d) => refs.push(d.ref));
+    for (let i = 0; i < refs.length; i += 400) {
+      const batch = sdk.writeBatch(sdk.db);
+      refs.slice(i, i + 400).forEach((r) => batch.delete(r));
+      await batch.commit();
+    }
+    // The profile and its @username last.
+    const last = sdk.writeBatch(sdk.db);
+    last.delete(sdk.doc(sdk.db, 'users', uid));
+    last.delete(sdk.doc(sdk.db, 'usernames', profile.username));
+    await last.commit();
+  } catch (err) {
+    console.warn('Could not delete the account data', err);
+    return showError('del.error');
+  }
+  // The sign-in account. Firebase asks for a recent sign-in; with Google we can ask again right here.
+  try {
+    await sdk.deleteUser(user);
+  } catch (err) {
+    if (err?.code === 'auth/requires-recent-login' && user.providerData.some((p) => p.providerId === 'google.com')) {
+      try {
+        await sdk.reauthenticateWithPopup(user, new sdk.GoogleAuthProvider());
+        await sdk.deleteUser(user);
+      } catch (err2) {
+        console.warn('Could not delete the sign-in account', err2);
+        await sdk.signOut(sdk.auth).catch(() => {});
+      }
+    } else {
+      console.warn('Could not delete the sign-in account', err);
+      await sdk.signOut(sdk.auth).catch(() => {});
+    }
+  }
+  profile = null;
+  try { localStorage.removeItem(CACHE_KEY); } catch {}
+  $('delete-dialog').close();
+  $('login-dialog').close();
+  go.textContent = t('del.go');
+  renderAccountButton();
+  document.dispatchEvent(new CustomEvent('accountdeleted'));
+}
+
 // ---------- Public profile of any player ----------
 
 /** Opens a read-only profile card for a player (from the ranking, the podium or a song's crown). */
@@ -291,6 +373,9 @@ function showEditor(first = false) {
   $('editor-title').textContent = t(first ? 'edit.titleNew' : 'edit.title');
   $('editor-intro').textContent = t(first ? 'edit.introNew' : 'edit.intro');
   $('edit-cancel').classList.toggle('hidden', first);
+  // Editing keeps the dialog short: the title only shows when creating the profile.
+  $('editor-head').classList.toggle('hidden', !first);
+  $('delete-btn').classList.toggle('hidden', first);
   $('edit-name').value = profile?.name && profile?.username ? profile.name : (user?.displayName || '').slice(0, 40);
   $('edit-username').value = profile?.username || '';
   editColor = colorOf(profile, user.uid);
@@ -740,6 +825,12 @@ $('edit-btn').addEventListener('click', () => showEditor(false));
 $('edit-colors').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { editColor = b.dataset.color; renderPickers(); } });
 $('edit-banners').addEventListener('click', (e) => { const b = e.target.closest('[data-banner]'); if (b) { editBanner = b.dataset.banner; renderPickers(); } });
 $('edit-cancel').addEventListener('click', showProfile);
+$('delete-btn').addEventListener('click', openDelete);
+$('del-cancel').addEventListener('click', () => $('delete-dialog').close());
+$('del-confirm').addEventListener('input', () => {
+  $('del-go').disabled = $('del-confirm').value.trim().replace(/^@/, '').toLowerCase() !== profile?.username;
+});
+$('delete-form').addEventListener('submit', deleteAccount);
 $('edit-username').addEventListener('input', (e) => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20); });
 document.querySelectorAll('.rank-tab').forEach((b) => b.addEventListener('click', () => showBoard(b.dataset.board)));
 document.querySelectorAll('.closable').forEach((dlg) => dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }));

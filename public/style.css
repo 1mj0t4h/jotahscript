@@ -999,3 +999,35 @@ html.play-touch .ctl svg { width: 19px; height: 19px; }
 @media (max-width: 760px) {
   .song-row, .song-row:empty { grid-template-columns: 64px minmax(0, 1fr) auto auto auto; }
 }
+
+/* Shorter profile editor: no title when editing, actions right after the content */
+#editor-head.hidden { display: none; }
+.editor-view.editor-view { gap: 14px; }
+.editor-view .edit-preview { height: 96px; margin-bottom: 26px; }
+.editor-view .edit-preview > .avatar { width: 68px; height: 68px; bottom: -26px; }
+.editor-view .edit-col { gap: 12px; padding: 14px; }
+.editor-view .edit-actions, .editor-view .edit-actions.edit-actions { position: static; margin: 0; padding: 0; border: 0; background: none; border-radius: 0; }
+.editor-view .edit-actions { align-items: center; }
+.danger-btn { margin-left: 6px; padding: 9px 14px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, .35); background: transparent; color: #f87171; font-size: 13px; }
+.danger-btn:hover { background: rgba(239, 68, 68, .1); border-color: rgba(239, 68, 68, .6); }
+.danger-btn.hidden { display: none; }
+@media (max-width: 760px) {
+  .editor-view .edit-actions { flex-wrap: wrap; }
+  .editor-view .edit-actions .danger-btn { flex-basis: 100%; margin: 4px 0 0; }
+}
+
+/* Delete account alert */
+.delete-dialog .dialog-body { padding: 26px; }
+.delete-form { display: flex; flex-direction: column; gap: 12px; }
+.del-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgba(239, 68, 68, .12); color: #f87171; }
+.del-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.delete-form h2 { margin: 2px 0 0; font-size: 20px; }
+.delete-form > p { margin: 0; color: var(--dim); font-size: 13.5px; }
+.del-list { margin: 0; padding: 0 0 0 18px; color: var(--text); font-size: 13.5px; line-height: 1.7; }
+.del-list li::marker { color: #f87171; }
+.delete-form .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.delete-form .search { padding: 10px 12px; }
+.delete-form .search:focus { border-color: rgba(239, 68, 68, .6); }
+.danger-solid { background: #ef4444; color: #fff; }
+.danger-solid:disabled { opacity: .4; cursor: not-allowed; }
+.delete-form .edit-actions button { padding: 9px 16px; }
