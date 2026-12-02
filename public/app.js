@@ -527,8 +527,6 @@ function setTouchPlay(on) {
   if (!on) {
     keyboardWanted = false;
     if (document.activeElement === typeInput) typeInput.blur();
-    $('controls').classList.remove('expanded');
-    $('ctl-more').setAttribute('aria-expanded', 'false');
   }
   syncViewport();
   syncTapHint();
@@ -798,18 +796,14 @@ const ACTIONS = {
   restart: () => restart(),
   home: () => { location.hash = ''; },
   slower: () => changeSpeed(-1),
-  faster: () => changeSpeed(1),
-  more: () => {
-    const open = $('controls').classList.toggle('expanded');
-    $('ctl-more').setAttribute('aria-expanded', String(open));
-  }
+  faster: () => changeSpeed(1)
 };
 
 // Runs a control action and flashes its button green for a moment.
 function act(name) {
   ACTIONS[name]();
   const btn = $(`ctl-${name}`);
-  if (!btn || name === 'voice' || name === 'wait' || name === 'more') return;
+  if (!btn || name === 'voice' || name === 'wait') return;
   btn.classList.remove('flash');
   void btn.offsetWidth;
   btn.classList.add('flash');
