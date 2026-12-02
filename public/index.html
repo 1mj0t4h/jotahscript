@@ -95,11 +95,7 @@
         <button id="ctl-home" class="ctl" title="Back (esc)" data-i18n-title="ctl.home" data-action="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl" data-i18n="ctl.home">Back</span><kbd>esc</kbd></button>
     </div>
     </section>
-    <footer class="site-footer" data-i18n-html="footer">
-      Proyecto abierto, educativo y sin fines de lucro. No está afiliado a artistas, sellos ni YouTube.
-      Audio vía <a href="https://www.youtube.com" target="_blank" rel="noopener">YouTube</a> · Letras vía <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a> · Código <a href="https://github.com/1mj0t4h/jotahscript" target="_blank" rel="noopener">MIT</a> ·
-      ¿Eres titular de derechos? <a href="https://github.com/1mj0t4h/jotahscript/issues" target="_blank" rel="noopener">Pide que se retire</a>
-    </footer>
+    <footer class="site-footer" data-i18n-html="footer"></footer>
   </main>
 
 
@@ -211,6 +207,17 @@
         <div id="profile-stats" class="profile-stats"></div>
         <button id="logout-btn" class="logout-btn" type="button" data-i18n="login.logout">Log out</button>
       </div>
+      <form method="dialog"><button class="dialog-close" value="close" aria-label="Close" data-i18n-attr="aria-label:dlg.close">×</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="terms-dialog" class="add-dialog terms-dialog closable" aria-labelledby="terms-title">
+    <div class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="terms-title" data-i18n="terms.title">Terms of use</h2>
+        <p data-i18n="terms.intro"></p>
+      </header>
+      <div class="terms-list" data-i18n-html="terms"></div>
       <form method="dialog"><button class="dialog-close" value="close" aria-label="Close" data-i18n-attr="aria-label:dlg.close">×</button></form>
     </div>
   </dialog>

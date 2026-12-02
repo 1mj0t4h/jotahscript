@@ -1,4 +1,4 @@
-﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter } from './i18n.js';
+﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter, uiLang } from './i18n.js';
 import { loadLibrary, parseLrc } from './library.js';
 import { songScore, recordSong, loadCrowns, loadSongStats, openPlayer } from './account.js';
 import { blobSvg, COLORS } from './avatar.js';
@@ -71,13 +71,23 @@ async function showHome() {
       <span class="lang">${languageLabel(s.language)}${s.copyrighted ? `<span class="copy" title="${escapeHtml(t('copyright', { artist: s.artist }))}">©</span>` : ''}</span>
     </a>`).join('');
   applyFilters();
+  // Paint what we already know right away (no flicker on language change), then refresh.
+  if (lastStats) paintPlayers(lastStats);
+  if (lastCrowns) paintCrowns(lastCrowns);
   showCrowns();
   showPlayers();
 }
 
 // Up to 3 player balls and how many people finished each song; a gray ball and 0 when nobody has.
+let lastStats = null;
+let lastCrowns = null;
+
 async function showPlayers() {
-  const stats = await loadSongStats();
+  lastStats = await loadSongStats();
+  paintPlayers(lastStats);
+}
+
+function paintPlayers(stats) {
   for (const row of $('song-list').querySelectorAll('.song-row')) {
     const st = stats[row.getAttribute('href').replace('#/play/', '')];
     const n = st?.players || 0;
@@ -100,7 +110,11 @@ $('song-list').addEventListener('click', (e) => {
 
 // A crown with the @username of this week's best score on each song.
 async function showCrowns() {
-  const crowns = await loadCrowns();
+  lastCrowns = await loadCrowns();
+  paintCrowns(lastCrowns);
+}
+
+function paintCrowns(crowns) {
   for (const row of $('song-list').querySelectorAll('.song-row')) {
     const c = crowns[row.getAttribute('href').replace('#/play/', '')];
     row.querySelector('.crown')?.remove();
@@ -121,7 +135,13 @@ const LANGUAGE_NAMES = {
   spanish: 'spanish español espanhol castellano castelhano',
   portuguese: 'portuguese portugués português brasileño brasileiro'
 };
-const LANGUAGE_LABELS = { english: 'English', spanish: 'Español', portuguese: 'Português' };
+// Language names shown in the list, in the page's own language.
+const LANGUAGE_LABELS_BY_UI = {
+  en: { english: 'English', spanish: 'Spanish', portuguese: 'Portuguese' },
+  es: { english: 'Inglés', spanish: 'Español', portuguese: 'Portugués' },
+  pt: { english: 'Inglês', spanish: 'Espanhol', portuguese: 'Português' }
+};
+const LANGUAGE_LABELS = new Proxy({}, { get: (_, key) => (LANGUAGE_LABELS_BY_UI[uiLang()] || LANGUAGE_LABELS_BY_UI.en)[key] });
 
 function languageLabel(language) {
   if (!language) return '';
@@ -917,6 +937,7 @@ function act(name) {
 }
 
 $('add-song').addEventListener('click', () => $('add-dialog').showModal());
+document.addEventListener('click', (e) => { if (e.target.closest('[data-terms]')) $('terms-dialog').showModal(); });
 $('add-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 $('theme-toggle').addEventListener('click', (e) => {
