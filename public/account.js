@@ -759,7 +759,13 @@ async function showBoard(name) {
     showBoard.key = key;
     const rows = (await sdk.getDocs(q)).docs.filter((d) => d.data().username);
     if (showBoard.key !== key || board !== name) return;
-    if (!rows.length) { list.innerHTML = emptyBoard(t('rank.emptyTitle'), t('rank.emptyText')); return; }
+    if (!rows.length) {
+      // Nobody this week yet: show who has finished this song before, so the players count always leads somewhere.
+      const played = weekly && weekSong ? await playedBefore(sdk, weekSong) : '';
+      if (showBoard.key !== key || board !== name) return;
+      list.innerHTML = played || emptyBoard(t('rank.emptyTitle'), t('rank.emptyText'));
+      return;
+    }
     const players = rows.map((d) => ({ id: d.id, p: d.data(), v: value(d.data()) ?? 0, me: !!user && d.id === user.uid }));
     const podium = [players[1], players[0], players[2]].map((x, i) => {
       if (!x) return '<div class="podium-spot empty"></div>';
@@ -783,6 +789,24 @@ async function showBoard(name) {
 }
 
 // Nobody yet: a gray ball wondering where everyone is.
+// Players who finished a song at any time (plays/{song}/players), with their profiles.
+async function playedBefore(sdk, song) {
+  try {
+    const snap = await sdk.getDocs(sdk.query(sdk.collection(sdk.db, 'plays', song, 'players'), sdk.limit(10)));
+    if (snap.empty) return '';
+    const users = await Promise.all(snap.docs.map((d) => sdk.getDoc(sdk.doc(sdk.db, 'users', d.id))));
+    const rows = users.filter((u) => u.exists() && u.data().username).map((u) => {
+      const p = u.data();
+      return `<li class="rank-row${user && u.id === user.uid ? ' me' : ''}" data-uid="${escapeHtml(u.id)}" role="button" tabindex="0"><span class="rank-n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>${avatarHtml(p, u.id)}<span class="rank-name">${escapeHtml(p.name || '?')}<small>@${escapeHtml(p.username)}</small></span></li>`;
+    }).join('');
+    if (!rows) return '';
+    return `<div class="played-before"><p><b>${escapeHtml(t('rank.noneWeek'))}</b>${escapeHtml(t('rank.playedBefore'))}</p><ol class="rank-list">${rows}</ol></div>`;
+  } catch (err) {
+    console.warn('Could not load who played this song', err);
+    return '';
+  }
+}
+
 function emptyBoard(title, text) {
   return `<div class="rank-empty"><span class="empty-q">?</span>${blobSvg('gray')}<b>${escapeHtml(title)}</b>${text ? `<span>${escapeHtml(text)}</span>` : ''}</div>`;
 }

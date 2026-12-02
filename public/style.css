@@ -1047,3 +1047,20 @@ html.play-touch .ctl svg { width: 19px; height: 19px; }
 /* Delete account sits bottom-left, away from Save */
 .editor-view .edit-actions .danger-btn { order: -1; margin: 0 auto 0 0; }
 @media (max-width: 760px) { .editor-view .edit-actions .danger-btn { order: 3; flex-basis: 100%; margin: 4px 0 0; } }
+
+/* Toolbar: +, search and flags share the pill style and height of Tutorial / Ranking / profile */
+@media (min-width: 761px) {
+  .filters .add-song { width: 32px; height: 32px; border-radius: 50%; background: rgba(var(--fg-rgb), .05); font-size: 18px; color: var(--dim); transition: color .15s, border-color .15s; }
+  .filters .add-song:hover { color: var(--text); border-color: rgba(var(--fg-rgb), .3); }
+  .filters .search { height: 32px; padding: 0 14px; border-radius: 999px; background: rgba(var(--fg-rgb), .05); font-size: 13px; }
+  .filters .flags { gap: 2px; padding: 0 4px; height: 32px; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: rgba(var(--fg-rgb), .05); }
+  .filters .flag { padding: 5px 6px; border-radius: 999px; opacity: .45; }
+  .filters .flag svg { width: 27px; height: 18px; }
+  .filters .flag:hover { opacity: .85; background: rgba(var(--fg-rgb), .06); }
+  .filters .flag.active { opacity: 1; background: rgba(var(--fg-rgb), .1); }
+}
+.played-before p { margin: 4px 2px 10px; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.played-before p b { color: var(--text); font-weight: 600; }
+.played-before .rank-row { grid-template-columns: 22px 30px 1fr; }
+.played-before .rank-n svg { width: 16px; height: 16px; fill: none; stroke: var(--ok); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.page-info { display: none !important; }
