@@ -262,7 +262,8 @@ service cloud.firestore {
       let today = math.floor(request.time.toMillis() / 86400000);
       return d().songsCompleted == p().songsCompleted + 1
         && d().updatedAt == request.time
-        && request.time > p().updatedAt + duration.value(60, 's')
+        // One song a minute at most (the first song right after creating the profile is fine).
+        && (p().songsCompleted == 0 || request.time > p().updatedAt + duration.value(60, 's'))
         // lastDay is the player's local day number: it may differ from UTC by one day.
         && d().lastDay >= p().lastDay && d().lastDay >= today - 1 && d().lastDay <= today + 1
         && ((d().lastDay == p().lastDay && d().streak == p().streak)

@@ -1066,3 +1066,11 @@ html.play-touch .ctl svg { width: 19px; height: 19px; }
 .mini-crown.place-1 { fill: #f5b800; filter: drop-shadow(0 1px 4px rgba(245, 184, 0, .5)); }
 .mini-crown.place-2 { fill: #cbd5e1; filter: drop-shadow(0 1px 4px rgba(203, 213, 225, .4)); }
 .mini-crown.place-3 { fill: #cd7f32; filter: drop-shadow(0 1px 4px rgba(205, 127, 50, .45)); }
+
+/* Unsaved result (logged out) */
+.res-unsaved { flex-basis: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid rgba(245, 158, 11, .35); background: rgba(245, 158, 11, .08); animation: res-pop .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+.res-unsaved p { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: #fbbf24; font-size: 12.5px; font-weight: 600; line-height: 1.4; text-align: left; }
+.res-unsaved p svg { flex: none; width: 16px; height: 16px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.res-unsaved .google-btn { width: auto; padding: 9px 16px; border-radius: 999px; font-size: 13px; }
+.res-unsaved .google-btn svg { width: 16px; height: 16px; }
+.login-msg.warn { padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(245, 158, 11, .35); background: rgba(245, 158, 11, .08); color: #fbbf24; }

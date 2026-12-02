@@ -1,6 +1,6 @@
 ﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter, uiLang } from './i18n.js';
 import { loadLibrary, parseLrc } from './library.js';
-import { songResult, runText, openRanking, recordSong, loadCrowns, loadSongStats, openPlayer, rateSong, sendFeedback, loadAdmin, deleteFeedback, isOwner } from './account.js';
+import { songResult, runText, openRanking, askToSave, recordSong, loadCrowns, loadSongStats, openPlayer, rateSong, sendFeedback, loadAdmin, deleteFeedback, isOwner } from './account.js';
 import { blobSvg, COLORS } from './avatar.js';
 import { confetti } from './fx.js';
 
@@ -662,8 +662,17 @@ function finish() {
     if (state !== finished) return;
     showSaveResult(r);
     if (r.status === 'saved') { showCrowns(); showPlayers(); }
+    if (r.status === 'guest' || r.status === 'setup') setTimeout(askToSave, 900);
   });
 }
+
+// The run finished while logged out was saved after logging in.
+document.addEventListener('pendingsaved', (e) => {
+  const r = e.detail;
+  if (r.status === 'saved') { showCrowns(); showPlayers(); }
+  if (!$('result').classList.contains('hidden') && song?.id === r.songId) showSaveResult(r);
+});
+document.addEventListener('click', (e) => { if (e.target.closest('[data-save-run]')) askToSave(); });
 
 const ICON = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -694,6 +703,9 @@ function showSaveResult(r) {
       rank.textContent = r.rank <= 3 ? t(`res.rank${r.rank}`) : t('res.rank', { n: r.rank });
       rank.className = `res-rank${r.rank <= 3 ? ` top place-${r.rank}` : ''}`;
     }
+  } else if (r.status === 'guest' || r.status === 'setup') {
+    chips.push(`<div class="res-unsaved"><p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.5 17H2.5z"/><path d="M12 10v4M12 17v.01"/></svg>${escapeHtml(t('res.unsaved'))}</p>
+      <button type="button" class="google-btn" data-save-run><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.8c2.3-2.1 3.6-5.2 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.8-3c-1.1.7-2.4 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.4a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l3.9 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>${escapeHtml(t(r.status === 'setup' ? 'res.saveProfile' : 'res.saveGoogle'))}</button></div>`);
   } else {
     chips.push(chip(r.status === 'error' ? 'bad' : 'info', 'info', t(`res.save.${r.status}`)));
   }

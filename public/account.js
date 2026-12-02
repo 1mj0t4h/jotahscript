@@ -15,6 +15,8 @@ let user = null;     // Firebase user
 let profile = null;  // users/{uid} document data
 let board = 'streak';
 let weekBest = 0;
+// A song finished while logged out: kept in memory until the player logs in, then saved.
+let pendingRun = null;
 // Until Firebase says who is signed in and their profile is read, the account button shows
 // the last known name and avatar (saved on this device) or a loading placeholder, never "Login".
 const CACHE_KEY = 'jotahscript.account';
@@ -82,7 +84,31 @@ async function onUser(u) {
   }
   loading = false;
   renderAccountButton();
+  flushPending();
 }
+
+/** Saves the run finished while logged out, once there is an account with a profile. */
+async function flushPending() {
+  if (!pendingRun || !user || !profile?.username) return;
+  const run = pendingRun;
+  const r = await recordSong(run);
+  if (r.status === 'saved') pendingRun = null;
+  document.dispatchEvent(new CustomEvent('pendingsaved', { detail: { ...r, songId: run.songId } }));
+}
+
+/** Asks a logged-out player to log in so their finished song is saved. */
+export function askToSave() {
+  if (!pendingRun) return;
+  if (user && !profile?.username) { showEditor(true); return; }
+  showLogin(t('login.pending'), 'warn');
+}
+
+// Leaving or reloading with an unsaved run loses it: let the browser warn first.
+window.addEventListener('beforeunload', (e) => {
+  if (!pendingRun) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 function readCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch { return null; }
@@ -135,6 +161,8 @@ function showView(id) {
 }
 
 function showLogin(message = '', error = false) {
+  $('login-msg').classList.toggle('warn', error === 'warn');
+  if (error === 'warn') error = false;
   $('login-google').classList.toggle('hidden', !firebaseConfig);
   setLoginMsg(message, error);
   showView('login-view');
@@ -440,7 +468,7 @@ async function saveProfile(e) {
     await batch.commit();
     profile = (await sdk.getDoc(ref)).data();
     renderAccountButton();
-    showProfile();
+    if (pendingRun) { $('login-dialog').close(); flushPending(); } else showProfile();
   } catch (err) {
     setEditMsg(t('edit.error'));
     console.warn(err);
@@ -542,8 +570,8 @@ export async function recordSong({ songId, result }) {
   const score = result.pace;
   const run = { wpm: result.wpm, secs: result.secs };
   const sdk = await ready;
-  if (!sdk || !user) return { status: 'guest' };
-  if (!profile?.username) return { status: 'setup' };
+  if (!sdk || !user) { pendingRun = { songId, result }; return { status: 'guest' }; }
+  if (!profile?.username) { pendingRun = { songId, result }; return { status: 'setup' }; }
   const extra = { crown: false, best: false, first: false, streak: 0, rank: 0, weekScore: score };
   const ref = sdk.doc(sdk.db, 'users', user.uid);
   const weekRef = sdk.doc(sdk.db, BOARD, String(weekNumber()), 'players', user.uid);
