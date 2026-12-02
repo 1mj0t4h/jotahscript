@@ -1,7 +1,8 @@
 ﻿import { t, applyI18n, setLang, filterLanguage, langFromFilter, uiLang } from './i18n.js';
 import { loadLibrary, parseLrc } from './library.js';
-import { songScore, recordSong, loadCrowns, loadSongStats, openPlayer, rateSong, sendFeedback, loadAdmin, deleteFeedback, isOwner } from './account.js';
+import { songResult, runText, openRanking, recordSong, loadCrowns, loadSongStats, openPlayer, rateSong, sendFeedback, loadAdmin, deleteFeedback, isOwner } from './account.js';
 import { blobSvg, COLORS } from './avatar.js';
+import { confetti } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
@@ -67,7 +68,8 @@ async function showHome() {
         <span class="t">${escapeHtml(s.title)}</span>
         <span class="a">${escapeHtml(s.artist)}</span>
       </span>
-      <span class="players" data-players></span>
+      <span class="crown-slot" data-crown></span>
+      <span class="players" data-players role="button"></span>
       <span class="lang">${languageLabel(s.language)}${s.copyrighted ? `<span class="copy" title="${escapeHtml(t('copyright', { artist: s.artist }))}">©</span>` : ''}</span>
     </a>`).join('');
   applyFilters();
@@ -94,10 +96,19 @@ function paintPlayers(stats) {
     const faces = n ? (st.faces || []).filter((c) => COLORS[c]).slice(0, 3) : ['gray'];
     const cell = row.querySelector('[data-players]');
     cell.classList.toggle('none', !n);
-    cell.title = t('players.title', { n });
+    cell.title = `${t('players.title', { n })} · ${t('players.top')}`;
     cell.innerHTML = `<span class="faces">${(faces.length ? faces : ['gray']).map((c) => blobSvg(c)).join('')}</span><b>${n}</b>`;
   }
 }
+
+// Clicking a song's players opens that song's top 3 this week.
+$('song-list').addEventListener('click', (e) => {
+  const cell = e.target.closest('[data-players]');
+  if (!cell) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openRanking({ song: cell.closest('.song-row').getAttribute('href').replace('#/play/', '') });
+}, true);
 
 // Clicking a song's crown opens that player's profile instead of the song.
 $('song-list').addEventListener('click', (e) => {
@@ -123,9 +134,9 @@ function paintCrowns(crowns) {
     el.className = 'crown';
     el.dataset.uid = c.uid || '';
     el.setAttribute('role', 'button');
-    el.title = t('crown.title', { user: c.username, score: c.score });
-    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span>@${escapeHtml(c.username)}</span><b>${c.score}</b>`;
-    row.querySelector('.lang').prepend(el);
+    el.title = t('crown.title', { user: c.username, run: runText(c) });
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span>@${escapeHtml(c.username)}</span><b>${c.wpm} wpm</b>`;
+    row.querySelector('[data-crown]').append(el);
   }
 }
 
@@ -623,28 +634,30 @@ function finish() {
   if (state.finished) return;
   state.finished = true;
   const s = stats();
-  const score = songScore(scoreInput());
-  $('res-wpm').textContent = s.wpm;
+  const result = songResult({ ...scoreInput(), wpm: s.wpm });
+  const time = runText(result).replace(/^\d+ wpm \((.*)\)$/, '$1') || `${result.secs}s`;
+  $('res-wpm').textContent = time;
   $('res-acc').textContent = `${s.acc}%`;
   $('res-words').textContent = `${s.words}/${state.words.length}`;
   $('res-song').innerHTML = `${escapeHtml(song.title)}${song.artist ? ` <span>· ${escapeHtml(song.artist)}</span>` : ''}`;
-  const stars = score >= 900 ? 3 : score >= 600 ? 2 : score > 0 ? 1 : 0;
+  // Stars for accuracy (green letters).
+  const stars = !result.wpm ? 0 : result.accuracy >= 0.95 ? 3 : result.accuracy >= 0.8 ? 2 : 1;
   $('res-stars').innerHTML = [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < stars ? 'on' : ''}" style="--d:${0.35 + i * 0.18}s"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`).join('');
   $('res-save').innerHTML = `<span class="res-chip wait">${escapeHtml(t('res.saving'))}</span>`;
   $('res-badge').className = 'res-badge';
   $('res-rank').classList.add('hidden');
   renderHearts(0);
   $('res-rate-msg').textContent = '';
-  const result = $('result');
-  result.classList.remove('hidden', 'celebrate');
-  void result.offsetWidth;
-  result.classList.add('celebrate');
-  countUp($('res-score'), score);
-  if (score > 0) confetti(stars);
+  const overlay = $('result');
+  overlay.classList.remove('hidden', 'celebrate');
+  void overlay.offsetWidth;
+  overlay.classList.add('celebrate');
+  countUp($('res-score'), result.wpm);
+  if (result.wpm > 0) confetti(stars);
   if (document.activeElement === typeInput) typeInput.blur();
   syncTapHint();
   const finished = state;
-  recordSong({ songId: song.id, score }).then((r) => {
+  recordSong({ songId: song.id, result }).then((r) => {
     if (state !== finished) return;
     showSaveResult(r);
     if (r.status === 'saved') { showCrowns(); showPlayers(); }
@@ -819,60 +832,6 @@ function countUp(el, value) {
   requestAnimationFrame(step);
 }
 
-// A short burst of confetti behind the result card.
-let confettiRun = 0;
-function confetti(level = 2, gold = false) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const canvas = $('confetti');
-  const ctx = canvas.getContext('2d');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = innerWidth * dpr;
-  canvas.height = innerHeight * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const colors = gold ? ['#f5b800', '#ffd84d', '#fff3b0', '#ffffff'] : Object.values(COLORS);
-  const pieces = [];
-  const count = 50 + level * 40;
-  for (let i = 0; i < count; i++) {
-    const fromLeft = i % 2 === 0;
-    pieces.push({
-      x: fromLeft ? -10 : innerWidth + 10,
-      y: innerHeight * (0.55 + Math.random() * 0.35),
-      vx: (fromLeft ? 1 : -1) * (4 + Math.random() * 9),
-      vy: -(9 + Math.random() * 10),
-      r: Math.random() * Math.PI,
-      vr: (Math.random() - 0.5) * 0.3,
-      w: 6 + Math.random() * 6,
-      h: 3 + Math.random() * 4,
-      c: colors[Math.floor(Math.random() * colors.length)],
-      round: Math.random() < 0.3
-    });
-  }
-  const run = ++confettiRun;
-  const start = performance.now();
-  const frame = (now) => {
-    if (run !== confettiRun) return;
-    const age = now - start;
-    ctx.clearRect(0, 0, innerWidth, innerHeight);
-    for (const p of pieces) {
-      p.vy += 0.32;
-      p.vx *= 0.985;
-      p.x += p.vx;
-      p.y += p.vy;
-      p.r += p.vr;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - 2200) / 800);
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.r);
-      ctx.fillStyle = p.c;
-      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.h, 0, Math.PI * 2); ctx.fill(); }
-      else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      ctx.restore();
-    }
-    if (age < 3000 && !$('result').classList.contains('hidden')) requestAnimationFrame(frame);
-    else ctx.clearRect(0, 0, innerWidth, innerHeight);
-  };
-  requestAnimationFrame(frame);
-}
 
 // Green letters over all letters of the song, and how long the lyrics last against the time it took.
 function scoreInput() {

@@ -2,6 +2,7 @@
 import { t, applyI18n, uiLang } from './i18n.js';
 import { firebaseConfig } from './firebase-config.js';
 import { loadLibrary } from './library.js';
+import { confetti } from './fx.js';
 import { COLORS, BANNERS, SOCIALS, HANDLE, colorOf, blobSvg, bannerSvg, cleanHandle, socialLinks } from './avatar.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.10.0';
@@ -18,6 +19,16 @@ let weekBest = 0;
 // Until Firebase says who is signed in and their profile is read, the account button shows
 // the last known name and avatar (saved on this device) or a loading placeholder, never "Login".
 const CACHE_KEY = 'jotahscript.account';
+// Weekly boards live in boards/{week}. (The older weeks/{week} boards used a score capped at 1000.)
+const BOARD = 'boards';
+
+/** "54 wpm (6m 30s)" */
+export function runText(run) {
+  if (!run || !run.wpm) return '';
+  const m = Math.floor((run.secs || 0) / 60);
+  const sec = (run.secs || 0) % 60;
+  return `${run.wpm} wpm (${m ? `${m}m ` : ''}${sec}s)`;
+}
 let loading = !!firebaseConfig;
 
 const ready = firebaseConfig ? load().catch((err) => { console.warn('Firebase did not load', err); return null; }) : Promise.resolve(null);
@@ -149,8 +160,9 @@ async function showProfile() {
   showView('profile-view');
   // This week's best score, read after the dialog is open.
   try {
-    const snap = await fb.getDoc(fb.doc(fb.db, 'weeks', String(weekNumber()), 'players', user.uid));
-    const best = snap.exists() ? snap.data().best || 0 : 0;
+    const snap = await fb.getDoc(fb.doc(fb.db, BOARD, String(weekNumber()), 'players', user.uid));
+    const d = snap.exists() ? snap.data() : null;
+    const best = d ? d.runs?.[d.bestSong]?.wpm || 0 : 0;
     if (best !== weekBest) { weekBest = best; if ($('login-dialog').open && !$('profile-view').classList.contains('hidden')) showProfile(); }
   } catch {}
 }
@@ -166,7 +178,7 @@ function statsHtml(p, week) {
     { icon: 'streak', value: streak, label: t('profile.streak'), extra: t('profile.bestStreakShort', { n: p.bestStreak || 0 }) },
     { icon: 'songs', value: p.songsCompleted || 0, label: t('profile.songs') },
     { icon: 'week', value: week, label: t('profile.week') },
-    { icon: 'best', value: p.bestScore || 0, label: t('profile.score') }
+    { icon: 'best', value: p.bestWpm || 0, label: t('profile.score') }
   ].map((c) => `<div class="stat-card stat-${c.icon}${c.icon === 'streak' && !streak ? ' off' : ''}"><span class="stat-icon">${ICONS[c.icon]}</span><span class="stat-text"><b>${c.value}</b><span>${escapeHtml(c.label)}</span>${c.extra ? `<small>${escapeHtml(c.extra)}</small>` : ''}</span></div>`).join('');
 }
 
@@ -245,11 +257,12 @@ export async function openPlayer(uid) {
     const sdk = await ready;
     const [snap, weekSnap] = await Promise.all([
       sdk.getDoc(sdk.doc(sdk.db, 'users', uid)),
-      sdk.getDoc(sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'players', uid))
+      sdk.getDoc(sdk.doc(sdk.db, BOARD, String(weekNumber()), 'players', uid))
     ]);
     if (!snap.exists()) throw new Error('No player');
     const p = snap.data();
-    const week = weekSnap.exists() ? weekSnap.data().best || 0 : 0;
+    const wd = weekSnap.exists() ? weekSnap.data() : null;
+    const week = wd ? wd.runs?.[wd.bestSong]?.wpm || 0 : 0;
     const color = colorOf(p, uid);
     card.innerHTML = `
       <div class="profile-backdrop" aria-hidden="true">${bannerSvg(p.banner || 'doodle', color, `${uid}:bg`, 640)}</div>
@@ -445,10 +458,15 @@ function currentStreak(p) {
  *   timeIndex = how long the lyrics last / how long it took to type them (max 1)
  *   score     = 1000 × accuracy × timeIndex
  */
-export function songScore({ correctLetters, totalLetters, lyricsSeconds, elapsedSeconds }) {
+/**
+ * A finished run: words per minute, seconds it took, and the rank key ("pace"):
+ * net speed = wpm × share of green letters, × 10. Faster with fewer mistakes ranks higher.
+ */
+export function songResult({ wpm, correctLetters, totalLetters, elapsedSeconds }) {
   const accuracy = totalLetters ? correctLetters / totalLetters : 0;
-  const timeIndex = elapsedSeconds > 0 ? Math.min(1, (lyricsSeconds + 5) / elapsedSeconds) : 0;
-  return Math.max(0, Math.min(1000, Math.round(1000 * accuracy * timeIndex)));
+  const w = Math.max(0, Math.min(1000, Math.round(wpm)));
+  const secs = Math.max(1, Math.min(14400, Math.round(elapsedSeconds)));
+  return { wpm: w, secs, accuracy, pace: Math.max(0, Math.min(10000, Math.round(wpm * accuracy * 10))) };
 }
 
 /** This week's crown of every song: { songId: { username, score } }. Empty when nobody has played. */
@@ -456,7 +474,7 @@ export async function loadCrowns() {
   const sdk = await ready;
   if (!sdk) return {};
   try {
-    const snap = await sdk.getDocs(sdk.collection(sdk.db, 'weeks', String(weekNumber()), 'songs'));
+    const snap = await sdk.getDocs(sdk.collection(sdk.db, BOARD, String(weekNumber()), 'songs'));
     return Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
   } catch (err) {
     console.warn('Could not load the song crowns', err);
@@ -484,20 +502,22 @@ function cleanSocials(socials) {
   return Object.fromEntries(Object.entries(socials).filter(([k, v]) => SOCIALS[k] && typeof v === 'string' && HANDLE.test(v)));
 }
 
-/** Saves a finished song. Returns { status: 'saved' | 'guest' | 'setup' | 'error', crown, best, streak, first }. */
-export async function recordSong({ songId, score }) {
+/** Saves a finished song. Returns { status: 'saved' | 'guest' | 'setup' | 'error', crown, best, streak, first, rank }. */
+export async function recordSong({ songId, result }) {
+  const score = result.pace;
+  const run = { wpm: result.wpm, secs: result.secs };
   const sdk = await ready;
   if (!sdk || !user) return { status: 'guest' };
   if (!profile?.username) return { status: 'setup' };
   const extra = { crown: false, best: false, first: false, streak: 0, rank: 0, weekScore: score };
   const ref = sdk.doc(sdk.db, 'users', user.uid);
-  const weekRef = sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'players', user.uid);
+  const weekRef = sdk.doc(sdk.db, BOARD, String(weekNumber()), 'players', user.uid);
   const song = String(songId).slice(0, 120);
   try {
     const next = await sdk.runTransaction(sdk.db, async (tx) => {
       const snap = await tx.get(ref);
       const weekSnap = await tx.get(weekRef);
-      const crownRef = sdk.doc(sdk.db, 'weeks', String(weekNumber()), 'songs', song);
+      const crownRef = sdk.doc(sdk.db, BOARD, String(weekNumber()), 'songs', song);
       const crownSnap = await tx.get(crownRef);
       // Players per song (all time): one plays/{song}/players/{uid} doc each, and a counter with 3 faces.
       const playRef = sdk.doc(sdk.db, 'plays', song, 'players', user.uid);
@@ -518,6 +538,7 @@ export async function recordSong({ songId, score }) {
           photo: '',
           color: colorOf(p, user.uid),
           scores: { ...(w?.scores || {}), [song]: score },
+          runs: { ...(w?.runs || {}), [song]: run },
           lastSong: song,
           best,
           bestSong: best === score ? song : w.bestSong,
@@ -526,7 +547,7 @@ export async function recordSong({ songId, score }) {
         // The song's crown: whoever has its highest score this week.
         if (score > (crownSnap.exists() ? crownSnap.data().score : -1)) {
           extra.crown = !crownSnap.exists() || crownSnap.data().uid !== user.uid;
-          tx.set(crownRef, { uid: user.uid, username: p.username, color: colorOf(p, user.uid), score });
+          tx.set(crownRef, { uid: user.uid, username: p.username, color: colorOf(p, user.uid), score, wpm: run.wpm, secs: run.secs });
         }
       }
       extra.first = !playSnap.exists();
@@ -541,7 +562,7 @@ export async function recordSong({ songId, score }) {
       if (today === p.lastDay) streak = p.streak;
       else if (today === p.lastDay + 1) streak = p.streak + 1;
       else streak = 1;
-      const better = score > p.bestScore;
+      const better = run.wpm > (p.bestWpm || 0);
       extra.best = better;
       extra.streak = streak;
       const socials = cleanSocials(p.socials);
@@ -552,19 +573,18 @@ export async function recordSong({ songId, score }) {
         bestStreak: Math.max(p.bestStreak, streak),
         lastDay: Math.max(today, p.lastDay),
         songsCompleted: p.songsCompleted + 1,
-        bestScore: better ? score : p.bestScore,
-        bestSong: better ? song : p.bestSong,
+        bestWpm: better ? run.wpm : (p.bestWpm || 0),
         updatedAt: sdk.serverTimestamp()
       };
       tx.set(ref, data);
       return data;
     });
     profile = next;
-    weekBest = Math.max(weekBest, score);
+    weekBest = Math.max(weekBest, run.wpm);
     // Position on this song's board this week: how many players have a higher score, plus one.
     try {
       const field = new sdk.FieldPath('scores', song);
-      const above = await sdk.getDocs(sdk.query(sdk.collection(sdk.db, 'weeks', String(weekNumber()), 'players'), sdk.where(field, '>', extra.weekScore), sdk.limit(100)));
+      const above = await sdk.getDocs(sdk.query(sdk.collection(sdk.db, BOARD, String(weekNumber()), 'players'), sdk.where(field, '>', extra.weekScore), sdk.limit(100)));
       extra.rank = above.size + 1;
     } catch (err) {
       console.warn('Could not load the song position', err);
@@ -578,7 +598,9 @@ export async function recordSong({ songId, score }) {
 
 // ---------- Ranking ----------
 
-async function openRanking() {
+/** Opens the ranking; { song } jumps to that song's weekly top. */
+export async function openRanking(opts = {}) {
+  if (opts.song) { board = 'week'; weekSong = opts.song; }
   const dlg = $('ranking-dialog');
   if (!dlg.open) dlg.showModal();
   await showBoard(board);
@@ -638,19 +660,21 @@ async function showBoard(name) {
       await fillSongSelect();
       const song = weekSong;
       const field = song ? new sdk.FieldPath('scores', song) : 'best';
-      q = sdk.query(sdk.collection(sdk.db, 'weeks', String(weekNumber()), 'players'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
-      value = (p) => (song ? p.scores?.[song] : p.best);
+      q = sdk.query(sdk.collection(sdk.db, BOARD, String(weekNumber()), 'players'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
+      value = (p) => {
+        const run = p.runs?.[song || p.bestSong];
+        return { big: run?.wpm ?? 0, small: run ? runText(run).replace(/^\d+ /, '') : '' };
+      };
     } else {
       const field = BOARDS[name];
       q = sdk.query(sdk.collection(sdk.db, 'users'), sdk.where(field, '>', 0), sdk.orderBy(field, 'desc'), sdk.limit(20));
-      value = (p) => p[field];
+      value = (p) => ({ big: p[field], small: t(`rank.unit.${name}`) });
     }
     const key = weekly ? `week:${weekSong}` : name;
     showBoard.key = key;
     const rows = (await sdk.getDocs(q)).docs.filter((d) => d.data().username);
     if (showBoard.key !== key || board !== name) return;
     if (!rows.length) { list.innerHTML = emptyBoard(t('rank.emptyTitle'), t('rank.emptyText')); return; }
-    const unit = t(`rank.unit.${name}`);
     const players = rows.map((d) => ({ id: d.id, p: d.data(), v: value(d.data()) ?? 0, me: !!user && d.id === user.uid }));
     const podium = [players[1], players[0], players[2]].map((x, i) => {
       if (!x) return '<div class="podium-spot empty"></div>';
@@ -660,11 +684,13 @@ async function showBoard(name) {
         ${avatarHtml(x.p, x.id)}
         <span class="podium-name">${escapeHtml(x.p.name || '?')}</span>
         <span class="podium-user">@${escapeHtml(x.p.username)}</span>
-        <span class="podium-step"><b>${x.v}</b><small>${unit}</small><i>${place}</i></span>
+        <span class="podium-step"><b>${x.v.big}</b><small>${escapeHtml(x.v.small)}</small><i>${place}</i></span>
       </div>`;
     }).join('');
-    const rest = players.slice(3).map((x, i) => `<li class="rank-row${x.me ? ' me' : ''}" data-uid="${escapeHtml(x.id)}" role="button" tabindex="0"><span class="rank-n">${i + 4}</span>${avatarHtml(x.p, x.id)}<span class="rank-name">${escapeHtml(x.p.name || '?')}<small>@${escapeHtml(x.p.username)}</small></span><b class="rank-value">${x.v}<small>${unit}</small></b></li>`).join('');
-    list.innerHTML = `<div class="podium">${podium}</div>${rest ? `<ol class="rank-list">${rest}</ol>` : ''}`;
+    const rest = players.slice(3).map((x, i) => `<li class="rank-row${x.me ? ' me' : ''}" data-uid="${escapeHtml(x.id)}" role="button" tabindex="0"><span class="rank-n">${i + 4}</span>${avatarHtml(x.p, x.id)}<span class="rank-name">${escapeHtml(x.p.name || '?')}<small>@${escapeHtml(x.p.username)}</small></span><b class="rank-value">${x.v.big}<small>${escapeHtml(x.v.small)}</small></b></li>`).join('');
+    list.innerHTML = `<div class="podium rise">${podium}</div>${rest ? `<ol class="rank-list">${rest}</ol>` : ''}`;
+    // The winner celebrates every time the podium shows up.
+    setTimeout(() => { if (list.querySelector('.podium-spot.place-1')) confetti(1, true, 'rank-confetti'); }, 450);
   } catch (err) {
     list.innerHTML = emptyBoard(t('rank.error'), '');
     console.warn(err);

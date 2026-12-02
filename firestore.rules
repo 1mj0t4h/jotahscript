@@ -108,6 +108,36 @@ service cloud.firestore {
           || (w().scores[w().lastSong] <= resource.data.best && w().best == resource.data.best && w().bestSong == resource.data.bestSong));
     }
 
+    // Weekly boards (current scoring). Rank key = net speed: wpm × accuracy × 10, so faster with fewer
+    // mistakes wins. runs[song] keeps that run's wpm and seconds to show "54 wpm (6m 30s)".
+    match /boards/{week}/songs/{song} {
+      allow read: if true;
+      allow create, update: if request.auth != null && isThisWeek(week)
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'color', 'score', 'wpm', 'secs'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.score is int
+        && request.resource.data.score == getAfter(/databases/$(database)/documents/boards/$(week)/players/$(request.auth.uid)).data.scores[song]
+        && request.resource.data.wpm == getAfter(/databases/$(database)/documents/boards/$(week)/players/$(request.auth.uid)).data.runs[song].wpm
+        && request.resource.data.secs == getAfter(/databases/$(database)/documents/boards/$(week)/players/$(request.auth.uid)).data.runs[song].secs
+        && request.resource.data.username == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && request.resource.data.color in colors()
+        && (resource == null || request.resource.data.score > resource.data.score);
+    }
+
+    match /boards/{week}/players/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid) && isThisWeek(week) && validBoard()
+        && w().scores.keys().hasOnly([w().lastSong]) && w().runs.keys().hasOnly([w().lastSong])
+        && w().best == w().scores[w().lastSong] && w().bestSong == w().lastSong;
+      allow update: if isOwner(uid) && isThisWeek(week) && validBoard()
+        && request.time > resource.data.updatedAt + duration.value(60, 's')
+        && w().scores.diff(resource.data.scores).affectedKeys().hasOnly([w().lastSong])
+        && w().runs.diff(resource.data.runs).affectedKeys().hasOnly([w().lastSong])
+        && w().scores[w().lastSong] > resource.data.scores.get(w().lastSong, -1)
+        && ((w().scores[w().lastSong] > resource.data.best && w().best == w().scores[w().lastSong] && w().bestSong == w().lastSong)
+          || (w().scores[w().lastSong] <= resource.data.best && w().best == resource.data.best && w().bestSong == resource.data.bestSong));
+    }
+
     // Avatar colors players can pick (public/avatar.js).
     // The site owner's Firebase Auth account. Only a real sign-in to that account matches; names or usernames can't fake it.
     function isAdmin() {
@@ -122,6 +152,25 @@ service cloud.firestore {
 
     function isThisWeek(week) {
       return int(week) == math.floor((request.time.toMillis() / 86400000 + 3) / 7);
+    }
+
+    function validBoard() {
+      let keys = ['name', 'username', 'photo', 'scores', 'runs', 'lastSong', 'best', 'bestSong', 'updatedAt'];
+      let run = w().runs[w().lastSong];
+      return w().keys().hasAll(keys) && w().keys().hasOnly(keys.concat(['color']))
+        && w().get('color', 'orange') in colors()
+        && w().name is string && w().name.size() > 0 && w().name.size() <= 40
+        && w().photo is string && w().photo.size() <= 500
+        && w().name == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+        && w().username == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && w().scores is map && w().scores.size() <= 200 && w().runs is map && w().runs.size() <= 200
+        && w().lastSong is string && w().lastSong.size() > 0 && w().lastSong.size() <= 120
+        && w().scores[w().lastSong] is int && w().scores[w().lastSong] >= 0 && w().scores[w().lastSong] <= 10000
+        && run is map && run.keys().hasOnly(['wpm', 'secs'])
+        && run.wpm is int && run.wpm >= 0 && run.wpm <= 1000
+        && run.secs is int && run.secs > 0 && run.secs <= 14400
+        && w().best is int && w().bestSong is string
+        && w().updatedAt == request.time;
     }
 
     function validWeek() {
@@ -148,8 +197,9 @@ service cloud.firestore {
 
     function validShape() {
       let keys = ['name', 'username', 'joined', 'photo', 'streak', 'bestStreak', 'lastDay', 'songsCompleted', 'bestScore', 'bestSong', 'updatedAt'];
-      return d().keys().hasAll(keys) && d().keys().hasOnly(keys.concat(['color', 'banner', 'socials']))
+      return d().keys().hasAll(keys) && d().keys().hasOnly(keys.concat(['color', 'banner', 'socials', 'bestWpm']))
         && validSocials(d().get('socials', {}))
+        && d().get('bestWpm', 0) is int && d().get('bestWpm', 0) >= 0 && d().get('bestWpm', 0) <= 1000
         && d().get('color', 'orange') in colors()
         && d().get('banner', 'doodle') in ['doodle', 'waves', 'confetti', 'night', 'plain']
         && d().name is string && d().name.size() > 0 && d().name.size() <= 40
@@ -200,7 +250,8 @@ service cloud.firestore {
         && ((d().streak > p().bestStreak && d().bestStreak == d().streak)
           || (d().streak <= p().bestStreak && d().bestStreak == p().bestStreak))
         && d().bestScore >= p().bestScore && d().bestScore <= 1000
-        && (d().bestScore == p().bestScore || d().bestSong != '');
+        && (d().bestScore == p().bestScore || d().bestSong != '')
+        && d().get('bestWpm', 0) >= p().get('bestWpm', 0);
     }
   }
 }
